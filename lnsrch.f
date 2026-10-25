@@ -35,7 +35,9 @@ CU    USES func
           x(i)=xold(i)+alam*p(i)
 15      continue
         f=func(x)
-        if(alam.lt.alamin)then
+C  .le. (not .lt.): for a non-finite Newton step (singular Jacobian) alamin = TOLX/Inf = 0 and alam underflows to 0, so .lt. never fires
+C  and the NaN backtracking loop runs forever.
+        if(alam.le.alamin)then
           do 16 i=1,n
             x(i)=xold(i)
 16        continue
