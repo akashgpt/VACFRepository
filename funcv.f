@@ -22,7 +22,7 @@ c	 print*, 'in funcv',ibtyp,Ag,Bg,fg,fvec(1)
 
 	if (ibtyp .eq. 2) then
 	 Bg = x(1)
-	 As = x(2)
+c	 As is set below from the moments; x has only n = 1 element here, so x(2) was an out-of-bounds (and dead) read
 	 call bcalc(Ag,Bg,fg)
          As = (fmom0(2) - fg*Ag)/(1. - fg)
  	
