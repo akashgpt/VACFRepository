@@ -78,3 +78,13 @@ What the test did expose: `bfind4` is start-point sensitive (a 1e-8 shift of its
 -0.142 Nk = 2.4 %), and the He C8 bfind4 fit does not converge in 21 of 28 handoffs. Record:
 `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_broydn_stale_residual_20261025/` and
 `$HELP_SCRIPTS/ONGOING/STELLAR/VACF_broydn_stale_residual_test__pu__20261025.md`.
+
+## `bfind4` root selection (2026-10-25)
+
+| hash | file | change | intended effect on results |
+|---|---|---|---|
+| (this commit: "bfind4: solve the reduced four-moment equation ...") | bfind4.f | replace the three-unknown Broyden solve by the exact one-dimensional reduction: for each Bg the gas parameters follow from `bcalc` and the two-oscillator solid is the two-point quadrature of the gas-subtracted moments, so only R(Bg) = f1 A1^4 + f2 A2^4 - m4 = 0 remains; scan Bg on a log grid (1e-6..1e4 fs^-2, 200/decade), bracket the sign changes that are not the pole at the bfind2 point (det H2 = 0), polish with `zbrent` + secant, and return the SMALLEST Bg whose solid is admissible (f1, f2 > 0, 0 < A2 <= A1 <= (pi/potim)^2); no admissible zero -> Bg = -1, Ag = fg = 0 and a printed message | deterministic root choice: R(Bg) has two zeros separated by the pole, and Broyden (started at the pole) could land on either; the upper zero carries a small negative oscillator weight at a very high frequency. 15 NH3-H2 pilot handoffs: four-moment totals unchanged to <= 5.6e-8 Nk except small_NH3 (5.78836 -> 5.64671, -0.1417 Nk: upstream sat on the negative-weight zero). 28 He-MgSiO3 C8 handoffs: 11 windows get a finite four-moment total (He root replaced the MAXITS stop), 17 become NaN because He and/or Mg have no admissible zero. The default tail-match route (`bfindm`) is unchanged to all printed digits (its start changes, its unique root does not). Record: `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_bfind4_roots_20261025/RESULTS.md`, `$HELP_SCRIPTS/reviews/entropy_NH3_H2_20260915/bfind4_root_structure_and_He__20261025.md` |
+
+Reaches the LAMMPS adapter: yes (`bfind4.f` is copied verbatim). `funcv.f`'s `ibtyp = 4` branch is no longer called by `bfind4` (kept unchanged).
+Not changed here (open, see the report): the `cage` bracket in `gamfind` still cannot bracket the hard-sphere root for Delta > ~2.85 (He); the four-moment
+route remains unsuitable for He because M6 and M8 of a near-Markovian spectrum are set by the high-frequency noise floor.
