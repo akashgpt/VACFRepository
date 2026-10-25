@@ -66,8 +66,15 @@ linearly, ~100 per iteration, to ~1e7), and the 5 H2 tail fits stop on a singula
 caller reads `check` a longer run could end on a spurious root that nothing flags. The PI dropped it (2026-10-25); the measurements above
 were made with it in place (commit 8248018, since removed from the branch).
 
-## Open (not fixed on this branch)
+## Stale-residual exit in `broydn.f` (measured 2026-10-25, NOT fixed)
 
-`broydn.f` tests a STALE residual after a failed line search (lnsrch sets check and restores the old x, but the TOLF test that follows
-uses the rejected trial's residual): 26 of the 49 "converged" pilot calls return with a true residual above TOLF (max 4.1e-9). Its effect on
-the entropy is being measured separately (PI, 2026-10-25); any fix will be a further separate commit.
+`lnsrch` evaluates every trial point into the shared `fvec`/`f`; when the step is too small it restores `x = xold` and returns
+`check = .true.` without recomputing the residual (`lnsrch.f:38-43`), and `broydn.f:133-140` then tests that stale `fvec` against TOLF
+and returns "converged". So "converged" means x is within TOLX (1e-7 relative) of a point with |F| < TOLF, not |F(x)| < TOLF.
+Measured effect on the entropy: at most ~1e-7 Nk/atom on all 15 NH3-H2 pilot handoffs and on 28 He C8 handoffs (below vacfout's
+1e-5 printing), so it is cosmetic. The one-line fix (`if(check) f=fmin(x)` after the lnsrch call) was tested and is NOT applied: it
+changes the bfind4 path, is no closer to the polished root than the current code, and makes one pilot run stop at MAXITS.
+What the test did expose: `bfind4` is start-point sensitive (a 1e-8 shift of its start moves small_NH3 H to a second exact root,
+-0.142 Nk = 2.4 %), and the He C8 bfind4 fit does not converge in 21 of 28 handoffs. Record:
+`/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_broydn_stale_residual_20261025/` and
+`$HELP_SCRIPTS/ONGOING/STELLAR/VACF_broydn_stale_residual_test__pu__20261025.md`.
