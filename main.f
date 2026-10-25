@@ -403,10 +403,9 @@ C  Estimate uncertainty in self-diffusion coefficient by the difference among th
          sdiff(jtyp) = vacf0(jtyp)*sigx(jtyp)/1.e5/3.
 C  Compute parameters appearing in the exponential memory function theory of VACF Eq. 7.3.33 Hansen & McDonald, "Theory of Simple Liquids", Academic Press, 2nd Edition, 1986.
 	 taumem(jtyp) = Rgas*temp/wmass(jtyp)*1.e3/omega0(jtyp)**2/diff(jtyp)*femto
-	 omega1(jtyp) = sqrt(omega0(jtyp)**2 - 1./(2.*taumem(jtyp))**2)
-	 tratio = wmass(jtyp)/Rgas/temp*1.e-3*diff(jtyp)*omega0(jtyp)/femto
-	 oratio = 1./(2.*omega1(jtyp)*taumem(jtyp))
 	 discr = 1. - 4.*omega0(jtyp)**2*taumem(jtyp)**2
+C  omega1 is needed only for the underdamped case (discr .le. 0); otherwise the sqrt argument is negative (NaN).
+	 if (discr .le. 0.) omega1(jtyp) = sqrt(omega0(jtyp)**2 - 1./(2.*taumem(jtyp))**2)
          write(12,'(a5,e12.5,a3,e12.5)') atom(jtyp),diff(jtyp),'+-',sdiff(jtyp)
 31	continue
 
@@ -491,10 +490,8 @@ C  Compute theoretical VACF of the form sech(at)cos(bt) after Isbister and McQua
 	 asec(jtyp) = 0.5*sqrt((C - 1.)*fmom(2,jtyp))
 c  alternative estimate of a from Isbister and McQuarrie Eq. 14
 	 if (C .le. 1.) asec(jtyp) = 1./z(1,jtyp)
-C  expression for b derived from Eq. 13 of Isbister and McQuarrie
-	 bsec(jtyp) = asec(jtyp)*sqrt((5. - C)/(C - 1.))
-C  equivalent expression for b from the coefficient of the t^2 term in the MacLaurin series of Eq. 2, which is -(a^2+b^2)/2
-	 bsec(jtyp) = sqrt(fmom(2,jtyp) - asec(jtyp)**2)
+C  expression for b derived from Eq. 13 of Isbister and McQuarrie (unused: always overwritten below; NaN/Inf for C < 1 or C > 5)
+c	 bsec(jtyp) = asec(jtyp)*sqrt((5. - C)/(C - 1.))
 C  alternative expression for b derived from Isbister and McQuarrie Eq. 13 by setting D = diff(jtyp) and solving for b (given a).
 	 if (asec(jtyp)**2 .gt. fmom(2,jtyp)) then
 	  if (pi/(z(1,jtyp)*2.*asec(jtyp)) .lt. 1.) then
@@ -507,6 +504,9 @@ c	   asec(jtyp) = pi/2./z(1,jtyp)
 	  else
 	   bsec(jtyp) = 2.*asec(jtyp)/pi*acosh(pi/(z(1,jtyp)*2.*asec(jtyp)))
 	  end if
+	 else
+C  equivalent expression for b from the coefficient of the t^2 term in the MacLaurin series of Eq. 2, which is -(a^2+b^2)/2
+	  bsec(jtyp) = sqrt(fmom(2,jtyp) - asec(jtyp)**2)
 	 end if
 c	 print*, 'sech',C,asec(jtyp),bsec(jtyp),fmom(2,jtyp),fmom(3,jtyp)
 c	 print*, 5.*asec(jtyp)**4 + 6.*asec(jtyp)**2*bsec(jtyp)**2 + bsec(jtyp)**4,fmom(3,jtyp)
