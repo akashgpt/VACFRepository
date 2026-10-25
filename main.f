@@ -141,7 +141,7 @@ cxc	   vt(istep,iatom,j) = a(j,j)*vti
 	   if (time .eq. 500 .and. iatom .eq. 1 .and. j .eq. 1) then
 	    write(99,*) (tarr(k),k=klo,klo+mint-1)
 	    write(99,*) (xut(k),k=1,mint)
-	    write(99,*) (cof(k),k=1,5)
+	    write(99,*) (cof(k),k=1,mint)
 	    write(99,*) vti,vtpi,vtppi,vtpppi
 	   end if
 C  Compute moments of the vibrational density of states.  cf. Isbister & McQuarrie (1972) J. Chem. Phys., 56, 736, Eq. 4 and Desjarlais (2013) Eq. 21.
