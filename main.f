@@ -15,6 +15,7 @@
 	real formz(natomsp),diff(ntypmxp),sdiff(ntypmxp),omega0(ntypmxp),omega1(ntypmxp),taumem(ntypmxp)
 	real vacfmem(ntypmxp),asec(ntypmxp),bsec(ntypmxp),fpa(ntypmxp),ppa(ntypmxp),fp(nstepsp,ntypmxp),pp(nstepsp,ntypmxp)
 	real fpmean(ntypmxp),ppmean(ntypmxp),sigfp(ntypmxp),sigpp(ntypmxp),vtmp(3,natomsp),scale(ntypmxp),sumscale
+	real vacfgauss(ntypmxp),expap,expam
 	external zfunc,zzfunc
 	common /momcom/ ibtyp,ffind,zfind,z0,g0,d0,f0,fmom0
 	common /zcom/ jtyp,kxyz,nintegrate,freq,tarr,vacf,vacfx
@@ -420,11 +421,20 @@ C  omega1 is needed only for the underdamped case (discr .le. 0); otherwise the 
 	  else
 	   ap = 1./2./taumem(jtyp)*(1. - sqrt(discr))
 	   am = 1./2./taumem(jtyp)*(1. + sqrt(discr))
-	   vacfmem(jtyp) = 1./(ap - am)*(ap*exp(-am*time) - am*exp(-ap*time))
+C  exp(-x) < 1e-217 for x >= 500, far below the output precision, and underflows near x = 700; take it as zero.
+	   expap = 0.
+	   expam = 0.
+	   if (ap*time .lt. 500.) expap = exp(-ap*time)
+	   if (am*time .lt. 500.) expam = exp(-am*time)
+	   vacfmem(jtyp) = 1./(ap - am)*(ap*expam - am*expap)
 	  end if
 34	 continue
          write(151,'(99f21.16)') time,(vacfmem(jtyp),jtyp=1,ntyp),ap,am,discr
-         write(161,'(99f21.16)') time,(exp(-omega0(jtyp)**2*time**2/2.),jtyp=1,ntyp)
+	 do 330 jtyp=1,ntyp
+	  vacfgauss(jtyp) = 0.
+	  if (omega0(jtyp)**2*time**2/2. .lt. 500.) vacfgauss(jtyp) = exp(-omega0(jtyp)**2*time**2/2.)
+330	 continue
+         write(161,'(99f21.16)') time,(vacfgauss(jtyp),jtyp=1,ntyp)
 33	continue
 
         condne = 0.
