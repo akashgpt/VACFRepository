@@ -1,0 +1,73 @@
+# fixes-20261025: neutral fixes on top of upstream VACFRepository
+
+Base: Lars Stixrude's VACFRepository, local clone `master` @ 219055f ("scaling"). This branch only adds small, separate commits.
+The clone's working tree and `master` are untouched; this is a `git worktree` of the same repository.
+
+Purpose (PI, 2026-10-25): carry the neutral fixes of the modified H2O-H2 copy over to the LAMMPS-adapter workflow as separate,
+documented changes, and check that the NH3-H2 pilot results do not change except where the solver previously failed.
+
+## Commits
+
+| hash | file | change | intended effect on results |
+|---|---|---|---|
+| 61c626a | funcv.f | drop the dead `As = x(2)` in the `ibtyp = 2` branch | none (the value is overwritten two lines later); removes an out-of-bounds read (x has n = 1 element in `bfind2`) |
+| 37f6b01 | main.f | compute `omega1` only for the underdamped memory function; drop unused `tratio`/`oratio`; `bsec`: drop the always-overwritten Eq. 13 assignment, take `sqrt(fmom2 - asec^2)` only in the `else` branch | none; removes sqrt-of-negative / divide-by-zero operations |
+| ccbf542 | main.f | zero the overdamped `exp(-am t)`, `exp(-ap t)` and the Gaussian `exp(-omega0^2 t^2/2)` when the argument is >= 500 | < 1e-217 in two diagnostic files; an exact zero may print as `-0.000...` |
+| d72c745 | main.f | `write(99,*) (cof(k),k=1,mint)` instead of `k=1,5` (`cof` is dimensioned `mint` = 4) | none (diagnostic write); removes an out-of-bounds read |
+
+Deliberately NOT ported from the modified H2O-H2 copy: the `bcalc.f` change that dropped the `2 +` of Desjarlais (2013) Eq. 20
+(a bug), the debug prints and `test123` file, the makefile debug flags, the `readxdatcar.f` line split, the `flush (12)` removal, and the
+reformatting of `taumem` (the same expression). The `broydn.f` `MAXITS` 500 -> 100000 change was ported as a separate commit, tested,
+and DROPPED (PI, 2026-10-25): see "MAXITS" below.
+
+## What reaches the LAMMPS adapter
+
+`lammps_adapter/build_fortran_handoff.py` copies `funcv.f` and `broydn.f` (and 24 other files) verbatim, but from `main.f` only three
+anchored regions: the cosine transform, the moments/delta block, and the entropy tail (`if (solid) then` to the end). It excludes the
+exponential-memory-function block and the sech(at)cos(bt) block, which is where the `omega1`, `bsec` and `exp` edits live.
+
+| commit | reaches the adapter build? | evidence |
+|---|---|---|
+| 61c626a funcv | yes (compiled, but the dead read is removed by the optimiser) | adapter binary identical to upstream's (sha256 9c8914f5...) |
+| 37f6b01, ccbf542 main.f | no | the three copied regions have identical sha256 in upstream and in this branch (cosine 4aa5708b..., moments c29cd261..., tail 916e9d92...); generated `main_handoff.f` identical |
+| d72c745 main.f (cof write) | no | the `polcof`/`write(99)` loop is outside the three copied regions |
+
+The adapter does not assert upstream hashes; `dependency_report.json` only records them. After this branch the recorded values are:
+`main.f` 4d29747a... -> 7088d557e1e56264b6b5f68a6022d9daeaa8c0ba6ead6410a8d925d270f3051e, `funcv.f` 7b0db7d8... ->
+f85497defe22c9cd349ee9d08cf06604a14740fa7c88affffe846550e15abf67; `broydn.f` is unchanged (upstream fcf09623...). The region hashes
+and the other 23 sources are unchanged. No check was changed. (`main.f`'s recorded hash changes again with d72c745; re-read it from
+`dependency_report.json` after a build.)
+
+Build the adapter from this branch exactly as from upstream, with `--upstream /projects/BURROWS/akashgpt/run_scripts/VACFRepository__fixes_20261025`.
+
+## Verification (2026-10-25)
+
+All products, scripts and logs: `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_adapter_neutral_fixes_20261025/`
+(`RESULTS.md` there has the per-case tables and the Broyden diagnostics).
+
+- Harness check: building the adapter from upstream reproduces the archived pilot sources and the archived four-moment outputs
+  byte for byte (15 pilot handoffs: 12 large-cell, 3 small-cell).
+- 15 handoffs x {upstream, a-c, a-d, upstream + d only} x {adapter full-tail mode, pilot four-moment mode}: every output file is
+  byte-identical across variants (vdos, vgas, damp, fort.124/125/127, vacfout, stdout), so every entropy number is unchanged. In the
+  full-tail mode all variants stop at the same legacy PAUSE (see MAXITS).
+- `-fcheck=bounds`: upstream `funcv.f` aborts at line 25 (`Index '2' of dimension 1 of array 'x' above upper bound of 1`); the fixed one runs.
+- Original main program on upstream's own `BENCHMARK/XDATCAR`: all 15 files compared (including those carrying the memory-function,
+  sech and Gaussian blocks) identical for upstream, a-c and a-d; runtime flags drop from INVALID+UNDERFLOW+DENORMAL to INVALID.
+- Isolated old-vs-new test of the `main.f` edits on grids: used values identical (omega1 0/18844 mismatches, bsec 0/282807); IEEE_INVALID in
+  21557 of 40401 (omega1) and 226016 of 282807 (bsec) old points, 0 new; IEEE_UNDERFLOW in 43391 old evaluations, 0 new; max exp change 7e-218.
+- Broyden diagnostics (print-only copy of `broydn.f`; no change of any logic), per call: `RESULTS.md`, `broyden_diagnostics.tsv`.
+
+## MAXITS (tested, not adopted)
+
+Upstream stops at `pause 'MAXITS exceeded in broydn'`; callers ignore `check`. On the pilot data the only calls that reach 500 iterations are
+the high-frequency tail fits of NH3-N and mixture-N (10 of 75 calls); all 10 reach 100000 and pause again with an unchanged residual (B drifts
+linearly, ~100 per iteration, to ~1e7), and the 5 H2 tail fits stop on a singular Jacobian at iteration 1. The pilot's four-moment route never exceeds
+201 iterations, so it is unaffected. The larger cap costs ~0.4 s per run. It is harmless here but is not a convergence fix, and since no
+caller reads `check` a longer run could end on a spurious root that nothing flags. The PI dropped it (2026-10-25); the measurements above
+were made with it in place (commit 8248018, since removed from the branch).
+
+## Open (not fixed on this branch)
+
+`broydn.f` tests a STALE residual after a failed line search (lnsrch sets check and restores the old x, but the TOLF test that follows
+uses the rejected trial's residual): 26 of the 49 "converged" pilot calls return with a true residual above TOLF (max 4.1e-9). Its effect on
+the entropy is being measured separately (PI, 2026-10-25); any fix will be a further separate commit.
