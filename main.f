@@ -566,7 +566,10 @@ C  Find Ag, Bg, and fg from moments.  For two moment solution (bfind2) use Eqs. 
 C  Having found fg, calculate W (Eqs. 7,8) and therefore the gas contribution to the entropy (Eq. 5).  
 C  For the ideal gas portion, assume that N_alpha/V_alpha = N/V, i.e. the one-fluid approximation of Lai et al. (2012) PCCP Eq. 19.  
 C  Feb. 12 2020.  Above statement is not correct.  SIG goes like -xfrac*log(debrog**3*n(jtyp)/V) where V is the total volume.  This is not an approximation.  This is an exact result for the ideal gas.
-C  With this exact result, smix is not an additional term and is no longer calculated since: -xfrac*log(n(jtyp)/V) = -xfrac*log(N/V*n(jtyp)/N) - -xfrac*log(N/V) - xfrac*log(xfrac)
+C  This holds for SIG, the printed ideal-gas reference, which uses the total volume.  The gas weights Wa below use the one-fluid
+C  volume vatyp = V N_j/N, so they omit -log(xfrac) for each species; smix = -sum xfrac*log(xfrac) is therefore still computed
+C  (loop 61) and added to the total entropy (ent + smix), i.e. ideal mixing is credited to all degrees of freedom (Lai et al. 2012;
+C  Wilson and Stixrude 2021 Eq. 24).  (Comment corrected 2026-11-10; the code is unchanged.)
 	SIG = 0.
 	do 46 jtyp=1,ntyp
 	 Ba(jtyp) = fmom(2,jtyp)
@@ -652,6 +655,10 @@ c	 zfind = 0.001
 	print*, 'Match at this frequency (cm-1)',jtyp,ffind/(femto*cspeed),zfind
 	 ibtyp = 0
 	 call bfindm(Ba(jtyp),Aa(jtyp),fgas(jtyp))
+C  No tail-match root: broydn stopped at MAXITS and Bg has drifted toward the Lorentzian (Lin 2003) limit (print only).
+	 if (nbrmax() .eq. 1) print '(a,i3,1x,a2,a,f14.3,a,es25.16,a)', 'WARNING_TAILMATCH_NO_ROOT species',jtyp,atom(jtyp),
+     &   ' cutoff_fs',nintegrate*potim,' Bg_fs-2',Ba(jtyp),
+     &   ' : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit'
 	 debrog = sqrt(hplanck**2/(2.*pi*wmass(jtyp)/1000./avn*boltzk*temp))
 	 xfrac = float(natyp(jtyp))/float(natom)
 	 Wa(jtyp) = 2.5 - log(debrog**3/(vatyp(jtyp)*1.e-30)*natyp(jtyp)*fgas(jtyp)) 

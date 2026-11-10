@@ -11,8 +11,11 @@ CU    USES fdjac,fmin,lnsrch,qrdcmp,qrupdt,rsolv
       REAL den,f,fold,stpmax,sum,temp,test,c(NP),d(NP),fvcold(NP),g(NP),
      *p(NP),qt(NP,NP),r(NP,NP),s(NP),t(NP),w(NP),xold(NP),fmin
       LOGICAL restrt,sing,skip
+      LOGICAL maxhit
+      COMMON /brmax/ maxhit
       EXTERNAL fmin
       nn=n
+      maxhit=.false.
       f=fmin(x)
       test=0.
       do 11 i=1,n
@@ -164,5 +167,15 @@ CU    USES fdjac,fmin,lnsrch,qrdcmp,qrupdt,rsolv
           if(test.lt.TOLX)return
         endif
 44    continue
+      maxhit=.true.
       pause 'MAXITS exceeded in broydn'
+      END
+
+      INTEGER FUNCTION nbrmax()
+C  1 if the last broydn call ended at MAXITS without satisfying TOLF (no root found), else 0.
+C  Integer, so that callers using implicit typing need no declaration.
+      LOGICAL maxhit
+      COMMON /brmax/ maxhit
+      nbrmax=0
+      if(maxhit) nbrmax=1
       END

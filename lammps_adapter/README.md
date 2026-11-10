@@ -253,9 +253,11 @@ thermodynamic-integration (TI) anchor. Use He entropies only inside differences 
 - Species volume: `vatyp(j) = V N_j / N` (`main.f` line 67-68 with `scale.txt` absent; `main_handoff.f` line 49, which
   never reads `scale.txt`). So every species of a mixture is given the total atom density N/V of the box (the one-fluid
   rule of Lai et al. 2012). The ideal mixing entropy -sum_j x_j ln x_j (`smix`) is then added in full to the total. This
-  means the ideal mixing is credited to all degrees of freedom, gas and remainder alike. The comment at `main.f`
-  lines 568-569 says `smix` "is no longer calculated", but the code still computes it and adds it to the printed total;
-  the comment refers to the `SIG` print only.
+  means the ideal mixing is credited to all degrees of freedom, gas and remainder alike.
+  - This is Wilson & Stixrude 2021: the mixing term is in Eq. 24 (p. 6), and the one-fluid volume V_a = V/N is Eq. 40
+    (p. 8). For CaSiO3 at 6000 K they found it within 0.03 k/atom of the result with computed partial molar volumes
+    (Eq. 38, Table 1, p. 8).
+  - The `main.f` comment that said `smix` "is no longer calculated" was corrected on 2026-11-10 (comment only).
 - Tail route (default, `go to 72`): memory-function gas (`zgasfunc`; Desjarlais Eqs. 16-18, in the form of French et al.
   2016 Eq. 12). `bcalc` (ibtyp 0) gives A(B) from Eq. 20 and fg from Eq. 19. B is found by Broyden so that fg z_g = z at
   the frequency where z = z(0)/1000 (Desjarlais p. 5). Four-moment route: `bfind4` (Eqs. 19, 20, 30).
@@ -285,11 +287,21 @@ result is recovered"). With the code's closed-form bookkeeping this limit is the
 below, not Lin as published. When the tail match has no solution, Broyden drifts toward that limit.
 - Measured case, MgSiO3 at 8000 K / 1 GPa: for Si no B satisfies the match at any cutoff >= 1 ps (scanned
   1e-8 to 1e9 fs^-2). Broyden stops at MAXITS with B = 5e4 fs^-2 and fg = 0.74046, against fg_HS = 0.74048.
-- So Si is silently scored in the Lin limit while Mg and O use the memory function. `run.stdout` shows it as
-  `BROYDN_EXIT MAXITS`.
+- So Si is scored in the Lin limit while Mg and O use the memory function.
 - The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa (Si in C4; Mg, O and Si in C3), and in the Lennard-Jones
   gas-like state at every cutoff >= 15 ps (below).
-- No message is printed and the total is not flagged. Treat such totals as a different method.
+- **Warning line (added 2026-11-10).** When the tail match ends at Broyden's MAXITS, the core prints one line per
+  affected species on standard output and changes no number:
+  `WARNING_TAILMATCH_NO_ROOT species  3 Si cutoff_fs      4000.000 Bg_fs-2   4.95...E+04 : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit`.
+  - The fixed leading token is the machine-readable flag. A front end can count these lines (`run.stdout`) without
+    parsing prose; the fields are species index, name, VACF integration length nintegrate x potim in fs, and the B at
+    which Broyden stopped.
+  - In the plain core the legacy `pause` that follows still ends the run (stdin closed). Instrumented flows that turn
+    pauses into prints go on and now say so.
+  - Only the MAXITS exit is flagged, not a `check` exit. Most `check` exits sit within TOLX of a root (the stale-residual
+    exit in `CHANGES_fixes-20261025.md`). The Lennard-Jones gas at cutoffs <= 10 ps ends on `check` with a residual of
+    up to 6 % and is *not* flagged (whether a root exists there was not checked).
+  - Treat a flagged total as a different method (Lin limit), and never mix it with memory-function totals unannounced.
 
 ### Why the (T, P) and (T, rho) hard-sphere excess entropies differ by ln z
 A hard-sphere fluid has no potential energy, so S_ex = -A_ex / T. At fixed (T, rho),
@@ -391,7 +403,27 @@ property of the fluid.
 - The diffusion input: VACF 594.2 vs mean-square displacement 593.9 A^2/ps at 8000 K / 1 GPa.
 - The Militzer reference extrapolation: four bridges agree to 2e-4 (12.1451 +- 0.0002 at 8000 K / 10 GPa).
 
-### The three papers (read in full; page numbers of the PDFs used)
+### The papers (read in full; page numbers of the PDFs used)
+- **Wilson & Stixrude 2021** (GCA 302, 1-17; White Rose eprint 185989, the publisher's open-access PDF). This is the
+  paper the code's README asks to be cited.
+  - Gas model: Desjarlais's Gaussian memory function (Eqs. 29-33, p. 6).
+  - Gas weight: the Carnahan-Starling entropy *with* ln z (Eq. 26), with the ideal gas at V_a / (Lambda^3 f_a) (Eq. 27).
+  - Fluidicity: Eq. 28; species mixing: Eq. 24; one-fluid volume: Eq. 40.
+  - B by moments (Eq. 34, second and fourth moments only, from time derivatives of the trajectory, Eq. 16) or by
+    matching the tail ("matching method", p. 6). The difference between the two is used as the uncertainty. The paper
+    does not say which of the two its plotted values use; the code's default is the matching method.
+  - Damping 0.1 at 500 fs (p. 7, the builder's default). 135 atoms, 4-5 ps, PBEsol.
+  - Validated through entropy *differences* and consistency, not an absolute reference:
+    - heat capacity from S(T) against experiment at low pressure (Eq. 41, Fig. 5, pp. 8-9);
+    - C_V from S against C_V from E (Eq. 42), and dS/dV against alpha K_T (Eq. 43);
+    - the perovskite melting curve against experiment and against Clausius-Clapeyron integration and the ZW method
+      (Braithwaite & Stixrude 2019; Figs. 9-11, p. 11).
+  - The only absolute comparison is the 1 bar experimental entropy at 2000 K (Richet et al. 1991), drawn in Fig. 4 and
+    not discussed in the text. Read from the rendered figure, the 2PT total at the largest volume is about 0.6 k/atom
+    above that point. This is a figure reading; the volumes may not match exactly.
+  - Inference: the formulas, the sech VACF model of Eq. 15 (computed in `main.f`, unused for the entropy, as the paper
+    says) and the moment route of Eq. 16 identify this code as the paper's code lineage. The z(0)/1000 tail match and
+    ln z were already in upstream `ed201dd` (2020-03-17, one month before submission). The paper names no code version.
 - **Lin, Blanco & Goddard 2003** (JCP 119, 11792; Caltech authors repository copy, journal pagination).
   - Lorentzian hard-sphere gas: Eqs. 21-24, p. 11796.
   - fg = D/D0 (Eq. 26) with Enskog diffusion (Eqs. 27-30), giving the universal fluidicity equation (Eq. 34, p. 11797).
@@ -555,8 +587,8 @@ number is the Lorentzian limit.
   - The helium `run_leaf.sh` hard-codes the MD step (0.1 fs) and frame spacing (0.5 fs). Use the stage copy
     `pipeline/run_leaf_lj.sh` (TS_FS, SPACING_FS) for any other time scale.
   - A convergent gas-like state needs windows of >= 3 x the longest cutoff.
-- Before reading a gas-like tail-route number as "memory function", check `run.stdout` for `BROYDN_EXIT MAXITS`. If
-  present, the number is the Lin limit (whole Lorentzian).
+- Before reading a gas-like tail-route number as "memory function", check `run.stdout` for `WARNING_TAILMATCH_NO_ROOT`
+  (or, in older instrumented outputs, `BROYDN_EXIT MAXITS`). If present, the number is the Lin limit (whole Lorentzian).
 - Quote Lin's gas value as 14.17-14.29 (Tables III and IV), not as one number.
 
 ### Practical guidance
@@ -567,7 +599,8 @@ number is the Lorentzian limit.
   a result.
 - Use He 2PT entropies only inside differences (mixing quantities) whose cancellation has been checked as above, at a
   common cutoff and route for all boxes.
-  - Check `run.stdout` for `BROYDN_EXIT MAXITS` in the tail match: that species is in the Lin limit.
+  - Check `run.stdout` for `WARNING_TAILMATCH_NO_ROOT` (older outputs: `BROYDN_EXIT MAXITS`): that species is in the
+    Lin limit.
   - Never combine boxes whose species sit in different limits without saying so.
 - For a pure fluid, use TI along an isotherm. With Z = PV/NkT from NVT runs at densities down to the virial regime, and
   U_ex = mean potential energy per atom from the same runs:
@@ -588,5 +621,8 @@ number is the Lorentzian limit.
 - Aziz, R. A., Janzen, A. R., Moldover, M. R., Phys. Rev. Lett. 74, 1586-1589 (1995), doi:10.1103/PhysRevLett.74.1586
   (Table I parameters read from the page images in the 2026-11-08 test folder `refs/`).
 - Lai, P.-K., Hsieh, C.-M., Lin, S.-T., Phys. Chem. Chem. Phys. 14, 15206 (2012) (one-fluid rule; cited from the code
-  comments, not re-read).
-- PDFs of the first three: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/papers/`.
+  comments and Wilson & Stixrude, not re-read).
+- Wilson, A., Stixrude, L., Geochim. Cosmochim. Acta 302, 1-17 (2021), doi:10.1016/j.gca.2021.03.015 (CC BY-NC-ND).
+  Full text read from the White Rose repository copy of the publisher PDF (eprints.whiterose.ac.uk/185989); the
+  publisher page refused an automated download. Supplementary material not obtained.
+- PDFs of Lin, Desjarlais, Sun and Wilson & Stixrude: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/papers/`.

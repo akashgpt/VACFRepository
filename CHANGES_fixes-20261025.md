@@ -110,3 +110,36 @@ Reaches the LAMMPS adapter: yes (`lnsrch.f` is copied verbatim).
 | hash | file | change | intended effect on results |
 |---|---|---|---|
 | (this commit: "gamfind: restore the executable file mode dropped by 308fcf7 (no content change)") | gamfind.f | restore executable mode (100644 -> 100755), dropped by 308fcf7 | none (mode only; content unchanged) |
+
+## Tail-match "no root" warning and the `smix` comment (2026-11-10)
+
+| hash | file | change | intended effect on results |
+|---|---|---|---|
+| (this commit: "broydn/main: print a warning when the tail match has no root; correct the smix comment") | broydn.f | a logical `maxhit` in a new `COMMON /brmax/`, set `.false.` on entry and `.true.` just before the legacy `pause 'MAXITS exceeded in broydn'`; a new `INTEGER FUNCTION nbrmax()` (same file) returns 1 if the last call ended at MAXITS, else 0 (integer so that implicitly typed callers need no declaration) | none (flag only) |
+| (same commit) | main.f | after `call bfindm` in the tail-match loop (loop 51, the default route): `if (nbrmax() .eq. 1)` print one line `WARNING_TAILMATCH_NO_ROOT species <j> <name> cutoff_fs <nintegrate*potim> Bg_fs-2 <Bg> : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit` on standard output | print only; no number changes |
+| (same commit) | main.f | lines 568-569: the comment said `smix` "is no longer calculated"; it now says what the code does (SIG uses the total volume; Wa uses the one-fluid volume, so `smix` is computed in loop 61 and added to the total) | none (comment) |
+
+Why: with no tail-match root, Broyden runs to MAXITS while Bg drifts upward (to ~5e4 fs^-2), so fg -> fg_HS and the species is scored with the
+whole Lorentzian gas (the Lin limit). The plain core then stops at the legacy `pause` (stdin closed). The print-only instrumented flows that turn
+pauses into prints (`run_cases.patch_broydn`, used by the He-MgSiO3 pipelines) went on silently. Measured cases: Si in pure MgSiO3 at 8000 K / 1 GPa
+(every cutoff >= 1 ps); Si in mixture C4 and Mg, O, Si in C3 at 8000 K / 1 GPa; Lennard-Jones argon at rho* = 0.05, T* = 1.8 (every cutoff >= 15 ps).
+Only the MAXITS exit is flagged. A `check` exit (lnsrch step too small) is not flagged. Most such exits sit within TOLX of a root (the
+stale-residual exit above), and telling them apart from a true local minimum would need a new tolerance. Example of a missed case: the
+Lennard-Jones gas at cutoffs <= 10 ps ends on `check` with a residual of up to 6 % (whether a root exists there was not checked).
+
+Reaches the LAMMPS adapter: yes. `broydn.f` is copied verbatim, and the `main.f` edits lie in the copied entropy tail (`if (solid) then` to the end).
+The anchors used by `run_cases.patch_broydn` / `patch_driver` / `scan_core.patch_species` are unchanged, and the warning line is printed after
+Broyden's own `BROYDN_EXIT MAXITS` tag in those flows. The four-moment route skips loop 51 and prints no warning (`bfind4` has its own message).
+
+Verification (`/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_tailmatch_warning_20261110/`, `RESULTS.md`), system gfortran 8.5.0 (the compiler of the
+production binaries) with the makefile flags:
+- original main program on `BENCHMARK/XDATCAR`: all 17 output files byte-identical before and after;
+- adapter unit tests 20/20, and the reference-fluid test `test_core_reference_fluids.py` (10/10, the reference-fluid lane's file,
+  run on staged copies), pass before and after;
+- instrumented tail route (`scan_core.py`, as in production) on the pure-He leaves (23 handoffs) and on pure MgSiO3 at 8000 K /
+  1 GPa (8 handoffs). Every output file is byte-identical to the production outputs, except `run.stdout`, which differs only by
+  the added lines. There is exactly one warning (Si) at each MgSiO3 8000 K / 1 GPa cutoff of 1-10 ps, none at 0.5 ps (Si has a
+  root there), and none for He. This includes He and Mg/O calls that end on a `check` exit;
+- Lennard-Jones gas (rho* = 0.05, T* = 1.8; cutoffs 20 and 160 ps): one warning for Ar at each cutoff, all other output identical;
+- plain (uninstrumented) adapter build, MgSiO3 8000 K / 1 GPa, 4 ps: the run still ends at the legacy `PAUSE MAXITS exceeded in broydn`
+  before any warning or entropy is printed, as before.
