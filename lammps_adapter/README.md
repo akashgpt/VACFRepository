@@ -229,117 +229,259 @@ Primary references:
 - [Molecular 2PT, Lin, Maiti, and Goddard 2010](https://doi.org/10.1021/jp103120q)
 - [Molecular symmetry bookkeeping, Gilson and Irikura 2009](https://pmc.ncbi.nlm.nih.gov/articles/PMC3079527/)
 
-## Known bias: 2PT absolute entropy of hot helium is too high (measured 2026-11-08, written 2026-11-10)
+## Known bias: 2PT absolute entropy of hot helium is too high (measured 2026-11-08; revised 2026-11-10)
 
-Conceptually: 2PT treats a fraction f of the atoms as a gas that roams the whole box and the rest as harmonic
-oscillators. For hot, dilute, softly repulsive helium the real fluid is almost an ideal gas, with an entropy just
-*below* the ideal-gas (Sackur-Tetrode, ST) value. 2PT lands *above* it, because (i) giving the gas fraction the whole
-volume adds an entropy ("dilution") that the remainder never pays back, and (ii) the leftover low-frequency motion is
-weighted as harmonic oscillators, which for modes far below kT/h carry more entropy than a free gas degree of freedom.
-Result: S is 0.23-0.51 k_B/atom too high at the four pure-He states tested, and at 8000 K / 1 and 10 GPa it is
-above the ST value, which no classical fluid can exceed. Treat 2PT absolute entropies of gas-like fluids (measured for pure He only) as upper estimates, and use thermodynamic integration (TI) along an isotherm when the absolute value matters.
+**In plain words.** 2PT splits the atomic motion into a "gas" fraction fg, scored as a hard-sphere gas, and a remainder,
+scored as harmonic oscillators. For hot, softly repulsive helium the real fluid is close to an ideal gas, and its entropy
+lies just *below* the ideal-gas (Sackur-Tetrode, ST) value. 2PT lands *above* it, for two reasons:
+1. The hard-sphere entropy formula used by Lin et al. (2003), and copied by Desjarlais (2013) and by this code, contains
+   an extra ln z term. It cancels the hard-sphere excess entropy to first order in the packing fraction. So the gas part
+   never receives the negative excess entropy that a real dense fluid has.
+2. At 8000 K the small low-frequency remainder is scored as oscillators far below kT/h. Each such mode carries more
+   entropy than a free gas degree of freedom.
+
+The memory-function ("MF") version that this code uses changes only the shape of the gas spectrum. It touches neither
+cause. Result: S is 0.23-0.55 k_B/atom above the references at the four pure-He states tested, and above ST at 8000 K /
+1 and 10 GPa. No classical fluid can exceed ST. A published fix (dropping ln z) cures the dense hot points, but it lowers
+every MgSiO3 value by 0.36-0.45 and has no calibration for silicates. Do not change the formula without a
+thermodynamic-integration (TI) anchor. Use He entropies only inside differences whose cancellation has been checked (see
+"Mixtures" below).
+
+### What the code computes (b4a994a `main.f`; same lines in the generated `main_handoff.f`)
+- Fluidicity: `gamfind`/`gameq` solve 2(1-g)^3/(2-g) = g^(2/5) Delta^(3/5) for the gas packing fraction g (Desjarlais
+  Eq. 6 = Lin Eq. 34 rewritten). fg_HS = g^(2/5) Delta^(3/5). Delta is computed from z(0) and the density N_j/V_j.
+- Species volume: `vatyp(j) = V N_j / N` (`main.f` line 67-68 with `scale.txt` absent; `main_handoff.f` line 49, which
+  never reads `scale.txt`). So every species of a mixture is given the total atom density N/V of the box (the one-fluid
+  rule of Lai et al. 2012). The ideal mixing entropy -sum_j x_j ln x_j (`smix`) is then added in full to the total. This
+  means the ideal mixing is credited to all degrees of freedom, gas and remainder alike. The comment at `main.f`
+  lines 568-569 says `smix` "is no longer calculated", but the code still computes it and adds it to the printed total;
+  the comment refers to the `SIG` print only.
+- Tail route (default, `go to 72`): memory-function gas (`zgasfunc`; Desjarlais Eqs. 16-18, in the form of French et al.
+  2016 Eq. 12). `bcalc` (ibtyp 0) gives A(B) from Eq. 20 and fg from Eq. 19. B is found by Broyden so that fg z_g = z at
+  the frequency where z = z(0)/1000 (Desjarlais p. 5). Four-moment route: `bfind4` (Eqs. 19, 20, 30).
+- Gas weight, every route: Wa = 5/2 - ln(Lambda^3 N_j fg / V_j) + **ln z_CS(g)** + g(3g-4)/(1-g)^2, and gas entropy =
+  fg Wa (closed form via the sum rule) (`main.f` lines 586-589, 598-601, 629-632, 657-660). This is Lin Eq. 36 with the
+  ideal gas at the diluted density fg N/V.
+- Remainder: z - fg z_g, weighted by the quantum oscillator entropy; negative bins are kept (not clipped).
+
+**The Lin limit of the memory function.** As B -> infinity the Gaussian kernel becomes a delta function. Eq. 20 then
+gives A -> 2 alpha sqrt(B/pi), fg -> fg_HS, and the spectrum becomes Lin's Lorentzian (Desjarlais p. 4: "the hard sphere
+result is recovered"). When the tail match has no solution, Broyden drifts toward that limit.
+- Measured case, MgSiO3 at 8000 K / 1 GPa: for Si no B satisfies the match at any cutoff >= 1 ps (scanned
+  1e-8 to 1e9 fs^-2). Broyden stops at MAXITS with B = 5e4 fs^-2 and fg = 0.74046, against fg_HS = 0.74048.
+- So Si is silently scored with the Lin gas while Mg and O use the memory function. `run.stdout` shows it as
+  `BROYDN_EXIT MAXITS`.
+- The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa: Si in C4, and Mg, O and Si in C3.
+- No message is printed and the total is not flagged. Treat such totals as a different method.
+
+### Why the (T, P) and (T, rho) hard-sphere excess entropies differ by ln z
+A hard-sphere fluid has no potential energy, so S_ex = -A_ex / T. At fixed (T, rho),
+S_ex(T, rho)/Nk = -integral_0^rho (z - 1) d rho'/rho', which for Carnahan-Starling is y(3y-4)/(1-y)^2 (Sun et al.
+Eq. B4). An ideal gas at the same T and P as the hard-sphere fluid has density z rho, so
+S_IG(T, P) = S_IG(T, rho) - k ln z, and S_ex(T, P) = S_ex(T, rho) + k ln z (Eq. B6). Lin Eq. 36 adds ln z to
+S_IG(T, rho): it pairs the (T, rho) ideal gas with the (T, P) excess, which counts ln z twice. For small y,
+ln z = 4y + ... while y(3y-4)/(1-y)^2 = -4y + ..., so the sum is only O(y^2). At y = 0.085 the (T, rho) excess is
+-0.380 and Lin's weight gives -0.026 (numerical integral checked to 1e-6, `side_checks.py` in the stage below).
 
 ### What was measured
-Pure He, atomic 2PT-MF from this adapter (core b4a994a, memory-function "tail" route), k_B/atom.
-Full record, scripts and logs: `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/He_pure_endmembers_2pt_20261107/he_bias_20261108/`
-(`README.md`, `results/*.tsv`, `tools/`; Stellar scratch, not mirrored to other clusters).
+Pure He and pure MgSiO3, atomic 2PT from this adapter, k_B/atom, VACF cutoff = damping = 4 ps (He 1 GPa: also 10 ps).
+The variants are re-evaluated on the core's own `vdos.txt` by `he2pt_variants_sun.py`, which reproduces the core's tail
+totals to <= 1.5e-5. The exception is He at 1 GPa, at <= 5e-4, because the core's Broyden stops within 0.3 % of the
+exact B.
+- Records:
+  - `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/He_pure_endmembers_2pt_20261107/he_bias_20261108/` (diagnosis,
+    references, ruled-out checks);
+  - `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/` (papers, variant script, tables, mixture
+    test).
+- Variant names:
+  - MF: this code's tail route;
+  - "no ln z": the same partition, with Sun et al.'s Eq. 12 weight;
+  - Lin: Lorentzian gas with fg = fg_HS and the gas spectrum kept whole;
+  - R2PT(1.0) and R2PT(1.5): Sun et al.'s revised model with fluidicity exponent delta.
 
-| state | S_ST | reference (source) | 2PT-MF tail | 2PT - ref | four-moment | Lin 2003 |
-|---|---|---|---|---|---|---|
-| 8000 K, 1 GPa | 14.2634 | 14.216-14.220 (ST + virial B, C: Aziz-Janzen-Moldover potential, or MLP-anchored B) | 14.451 (10 ps) | +0.23 | no root (NaN) | 14.56-14.59 (4 ps slice) |
-| 8000 K, 10 GPa | 12.3568 | 12.04 (MLP isotherm); 12.145 (Militzer EOS) | 12.547 | +0.51 / +0.40 | 12.558 | 12.801 |
-| 10000 K, 40 GPa | 11.9086 | 11.461 (Militzer EOS) | 11.812 | +0.35 | 11.830 | 12.170 |
-| 10000 K, 60 GPa | 11.6768 | 11.119 (Militzer EOS) | 11.418 | +0.30 | 11.438 | 11.808 |
+| state | S_ST | reference | MF (ours) | MF four-moment | MF no ln z | Lin 2003 | Sun R2PT(1.0) | Sun R2PT(1.5) |
+|---|---|---|---|---|---|---|---|---|
+| He 8000 K, 1 GPa | 14.263 | 14.218 | 14.479 (10 ps: 14.451) | no root | 14.441 (14.414) | 14.550 (14.516) | 14.511 (14.478) | 14.475 (14.443) |
+| He 8000 K, 10 GPa | 12.357 | 12.04 (MLP); 12.145 (Militzer) | 12.547 | 12.558 | 12.367 | 12.801 | 12.610 | 12.566 |
+| He 10000 K, 40 GPa | 11.909 | 11.461 | 11.812 | 11.830 | 11.555 | 12.170 | 11.889 | 11.873 |
+| He 10000 K, 60 GPa | 11.677 | 11.119 | 11.418 | 11.438 | 11.133 | 11.808 | 11.495 | 11.494 |
+| MgSiO3 4000 K, 5 GPa | 14.301 | 11.03 +- 0.24 (GS26, itself 2PT-MF) | 11.119 | 11.136 | 10.677 | 11.526 | 10.996 | 11.185 |
+| MgSiO3 8000 K, 1 GPa | 16.215 | none | 15.001 (Si: Lin limit) | no root | 14.643 | 15.168 | 14.801 | 14.832 |
+| MgSiO3 8000 K, 10 GPa | 15.471 | none | 14.227 | 14.254 | 13.793 | 14.587 | 14.118 | 14.223 |
+| MgSiO3 10000 K, 40 GPa | 15.506 | none | 14.299 | no root | 13.868 | 14.713 | 14.238 | 14.348 |
+| MgSiO3 10000 K, 60 GPa | 15.384 | none | 13.966 | 14.003 | 13.518 | 14.411 | 13.911 | 14.044 |
 
-(2PT columns at the 4 ps cutoff = damping unless stated; the full 40 ps run at 1 GPa gives the 10 ps value.)
-Cutoff scan, 8000 K / 1 GPa, full 40 ps run (cutoff = damping 2 / 3 / 4 / 6 / 8 / 10 ps): S = 14.454 / 14.488 /
-14.479 / 14.460 / 14.453 / 14.451; gas fraction f = 0.954 -> 0.966; ST = 14.2634. The cutoff moves S by 0.04, the bias is 0.19-0.22 above ST at every cutoff.
+- Cutoff dependence: across 1-4 ps (He 1 GPa: 2-10 ps) every He entry moves by <= 0.04.
+- No variant stays at or below S_ST at 1 GPa. None reaches all four He references.
+- Dropping ln z brings the 10000 K points to +0.09 / +0.01 at 4 ps (+0.11 / +0.03 at the 1 ps record cutoff).
+- At 8000 K, "no ln z" leaves He at +0.22 (1 GPa) and +0.33 / +0.22 (10 GPa, against the MLP / Militzer references),
+  still above S_ST.
+- Sun's recommended R2PT(1.5) does not help He (+0.26 to +0.53).
+- Every MgSiO3 value drops by 0.36-0.45 without ln z.
 
-**The bound it violates.** For a classical fluid at fixed T, V, N the canonical configurational distribution p(q)
-and the uniform one u(q) give S = S_ST - k D_KL(p || u) <= S_ST (Gibbs inequality; S_ex <= 0 at fixed T and
-density). Exceeding S_ST therefore cannot be a property of the fluid. (Derivation done here; the same statement is
-standard for the classical excess entropy.)
+**Gilmore & Stixrude 2026 (Nature 650, 60), Extended Data Table 2**, MgSiO3 4000 K, V = 12.63 A^3/atom, PBEsol,
+135 atoms: S = 11.03 +- 0.24 from 2PT-MF with ln z.
+- Ours, same (T, V), i21 MLP, 6860 atoms: 11.145 (0.5 ps) to 11.119 (4 ps), i.e. +0.09 to +0.12 (0.37-0.48 of their
+  error); with S_e, 11.183 at 4 ps.
+- Pressure: P = 4.92 vs 5.00 GPa (`$HELP_SCRIPTS/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`).
+- This agreement tests our potential and pipeline against theirs within the same method. It says nothing about the
+  absolute accuracy of 2PT for silicates. Without ln z we would sit at -0.35, outside their error.
 
-### Why it happens (bookkeeping, 8000 K / 1 GPa, 10 ps cutoff)
-S_2PT - S_ST = 14.451 - 14.263 = +0.188, split as:
-- **Dilution, +0.033.** The gas part is evaluated at density f N/V, which adds -f ln f = 0.966 x 0.0342 = +0.033
-  (measured: gas part 13.817 minus its ideal-gas share f x S_ST = 0.9664 x 14.2634 = 13.784 gives +0.033).
-- **Solid remainder, +0.155.** The remaining 3.36 % of the degrees of freedom carry 0.634 k_B/atom against an
-  ideal-gas share of 0.479: they sit at frequencies far below kT/h (5560 cm-1 at 8000 K), where each oscillator mode
-  weighs 1 + ln(kT/h nu), about 4-6 k_B, as much as or more than a gas degree of freedom.
-- **Gas excess, about 0.** The gas part's hard-sphere term is ~ -0.0003 per atom here (packing 0.0095), so nothing
-  is removed. The real fluid has S_ex = -0.043 at this state (virial), about -0.05 to -0.6 across the four states.
-At the denser states the same dilution term grows (-f ln f up to ~0.25 at 10000 K / 60 GPa, README of the test).
+### Why it happens: the identified terms (2PT-MF, per atom)
+| state (cutoff) | fg | -fg ln fg | fg x CS excess | fg ln z | gas - fg S_ST | remainder - (1-fg) S_ST | S_2PT - S_ST | true S_ex |
+|---|---|---|---|---|---|---|---|---|
+| 8000 K, 1 GPa (10 ps) | 0.966 | +0.033 | -0.037 | +0.037 | +0.033 | +0.155 | +0.188 | -0.045 |
+| 8000 K, 10 GPa (1 ps) | 0.822 | +0.161 | -0.191 | +0.183 | +0.153 | +0.055 | +0.207 | -0.32 / -0.21 |
+| 10000 K, 40 GPa (1 ps) | 0.736 | +0.226 | -0.279 | +0.260 | +0.207 | -0.283 | -0.076 | -0.45 |
+| 10000 K, 60 GPa (1 ps) | 0.702 | +0.248 | -0.311 | +0.287 | +0.224 | -0.465 | -0.242 | -0.56 |
 
-### What was ruled out (all measured, details in the test README)
-Units, mass (4.002602 u = LAMMPS `Masses`), constants (CODATA 2004 vs 2018 change S_ST by 2e-6), the ideal-gas term
-(recomputed ST equals the core's to 1e-6), sum-rule normalisation (renormalising to exactly 1 changes S by <= 1.2e-3
-at the dense states; larger only on truncated 1 GPa rows at <= 2 ps), classical vs quantum oscillator weights (<= 6e-4),
-the VACF cutoff (above), the diffusion input (VACF 594.2 vs mean-square displacement 593.9 A^2/ps at 8000 K / 1 GPa),
-and the Militzer reference extrapolation (four bridges agree to 2e-4, 12.1451 +- 0.0002 at 8000 K / 10 GPa).
+- Without ln z, the gas part sits slightly *below* its ideal-gas share at every state (-0.004 to -0.063). So the "dilution"
+  term -fg ln fg, named as the cause in the first version of this section, is cancelled by the true excess.
+- The over-count is fg ln z at every state, plus the 8000 K remainder.
+- At 1 GPa the remainder is 3.36 % of the degrees of freedom but carries 0.633 k_B/atom. That is 6.3 k_B per remainder
+  degree of freedom, against 4.75 for a free one; with Lin's gas it is 8.0.
+- Lin's Lorentzian gas has a larger fg, and its tail exceeds the total spectrum (0.009-0.05 per DOF). This puts more
+  entropy in the remainder (+0.07 to +0.45 more than MF).
+- **Analogy, He2.** A He2 "molecule" at 8000 K / 1 GPa has 12.49 k_B/atom from translation and rotation (sigma = 2,
+  r = 2.97 A). Adding one classical vibration gives 15.0, 14.2 or 13.6 k_B/atom at 100, 500 or 1500 cm^-1, against 14.26
+  for free atoms. Oscillator entropy 1 + ln(kT/h nu) grows without bound as nu -> 0, while a free degree of freedom is
+  capped by the density. So soft motions of unbound pairs, scored as oscillators, exceed the free-gas entropy.
 
-### Variants compared (ranking, least to most biased)
-1. memory-function tail route (this adapter): least biased;
-2. four-moment route: +0.01 to +0.02 above the tail route (no admissible root at 1 GPa);
-3. Lin et al. 2003 Lorentzian gas, implemented independently from the same VDOS (`tools/he2pt_variants.py`; it
-   reproduces the core's tail total to 1.4e-5): +0.08 (1 GPa) to +0.40 (10000 K / 60 GPa) above the tail route, above S_ST
-   at all four states.
-Renormalised and classical-oscillator versions of each change S by < 0.01 (cutoffs of 2 ps and longer) and do not alter the ranking.
-No variant reaches the references.
+### The bound it violates
+For a classical fluid at fixed T, V, N, the canonical configurational distribution p(q) and the uniform one u(q) give
+S = S_ST - k D_KL(p || u) <= S_ST (Gibbs inequality; S_ex <= 0 at fixed T and density). So exceeding S_ST cannot be a
+property of the fluid.
 
-### What the literature says, and what it does not
-Checked against the papers on 2026-11-10 (see reference list for what was actually read):
-- Desjarlais 2013 (abstract and p. 3 of the arXiv v2): the hard-sphere gas gives systematically high entropies for
-  liquid metals as a result of its Lorentzian high-frequency tail, whose immediate exponential decay of the VACF
-  exaggerates the short-time decay for softer potentials; the memory function was introduced to cure that. Our MF core is that cure and is still 0.23-0.5 high for He, so the high-frequency tail is not the
-  whole story here (inference).
-- Sun et al. 2017 changed three things (arXiv v1 pp. 2-6): (a) the hard-sphere gas weight. The original (Lin; Desjarlais Eq. 12)
-  adds ln z to the Carnahan-Starling excess; "the Carnahan-Starling formula actually corresponds to S_ex under identical
-  T and P ... The two formulas, S_ex(T, rho) and S_ex(T, P), differ by a term ln(z)" (p. 2; Eqs. 11-13, p. 3), so the
-  ln z is spurious and is dropped; (b) the high-frequency excess of the gas spectrum over the total is kept as negative
-  solid weight and the gas entropy is taken in closed form 3 N k f W_g (p. 5); (c) f is tuned by f^delta = D/D_0 with
-  delta = 1.5 for Ar (pp. 5-6). They also find the original 2PT overestimates soft potentials, e.g. Al
-  (Table II, p. 7: 9.46 vs TI 9.25 k_B/atom), and overestimates dilute Lennard-Jones gas (Table I, p. 5: rho* = 0.05,
-  T* = 1.4 and 1.8: 13.79 vs 13.67 and 14.23 vs 14.07).
-- **Does it bear on our dilution term? No.** Their Eq. (11) evaluates the ideal-gas weight at density f_g N/V, exactly
-  the dilution above; they keep it. **It does bear on the bias through ln z**: our core still carries it
-  (`main.f` lines 586-589, 598-601, 629-632, 657-660 at b4a994a, and the same lines in the generated `main_handoff.f`: `+ log((1+g+g^2-g^3)/(1-g)^3) + (3g^2-4g)/(1-g)^2`), and it
-  nearly cancels the true Carnahan-Starling excess (sum -0.0003 at 1 GPa, -0.01 to -0.03 at the other states), which is why
-  the gas excess was "about zero" above. **Arithmetic only, not a rerun of the code:** subtracting f ln z from the measured S gives
-  14.41 (1 GPa; ref 14.22), 12.367 (8000 K / 10 GPa; ref 12.04-12.145; S_ST 12.357), 11.555 (40 GPa; ref 11.461) and 11.133
-  (60 GPa; ref 11.119) (`$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_bias_docs_20261110/stage/arith_check.py`). So the dense states would nearly agree, and the 1 and 10 GPa
-  points would remain 0.2-0.3 high. Sun et al. find that dropping ln z alone leaves Ar about 6 % low (rho* = 0.85, T* = 1.1; p. 3) and compensate with (b) and (c),
-  so this is a candidate to test, not a correction to apply.
+### What was ruled out (all measured, details in the 2026-11-08 test README)
+- Units; mass (4.002602 u = LAMMPS `Masses`).
+- Constants: CODATA 2004 vs 2018 changes S_ST by 2e-6.
+- The ideal-gas term: recomputed ST equals the core's to 1e-6.
+- Sum-rule normalisation: renormalising to exactly 1 changes S by <= 1.2e-3 at the dense states; the change is larger
+  only on truncated 1 GPa rows at <= 2 ps.
+- Classical vs quantum oscillator weights: <= 6e-4.
+- The VACF cutoff (above).
+- The diffusion input: VACF 594.2 vs mean-square displacement 593.9 A^2/ps at 8000 K / 1 GPa.
+- The Militzer reference extrapolation: four bridges agree to 2e-4 (12.1451 +- 0.0002 at 8000 K / 10 GPa).
 
-### What is solid and what is not
-- Solid: the 8000 K / 1 GPa result (reference needs only ST + virial coefficients, and the MLP and the Aziz potential agree
-  to 0.005); inputs and arithmetic; the dilution and solid-remainder numbers above.
-- Less solid: the 10000 K / 40 and 60 GPa references are an external first-principles EOS (Militzer; PBE-based per the test README; the paper
-  was not identified from the code header), whose absolute constant alone is uncertain by 0.11 k_B/atom (three historical
-  values) and whose T-interpolation by ~0.05; our MLP is 1.5 % stiffer in Z than PBE at 8000 K / 0.39 g cm-3. The 8000 K /
-  10 GPa reference is the MLP isotherm (12.04) or Militzer (12.145), which differ by 0.1.
-- Not tested: mixtures (He + MgSiO3), other gases, other temperatures. Whether the bias partly cancels in a mixing entropy
-  S(mix) - x S(He) - (1-x) S(MgSiO3) is unknown (the bias differs by state, 0.23-0.51, so do not assume it does).
+### The three papers (read in full; page numbers of the PDFs used)
+- **Lin, Blanco & Goddard 2003** (JCP 119, 11792; Caltech authors repository copy, journal pagination).
+  - Lorentzian hard-sphere gas: Eqs. 21-24, p. 11796.
+  - fg = D/D0 (Eq. 26) with Enskog diffusion (Eqs. 27-30), giving the universal fluidicity equation (Eq. 34, p. 11797).
+  - Hard-sphere weight S_HS - S_IG = ln z + CS (Eq. 36, p. 11797), with S_IG "at the same temperature and density".
+  - Validated on 20 Lennard-Jones states against the MBWR equation of state (Table III, p. 11799). Dense liquids
+    (rho* = 0.70, 0.85) come out 1.2-2.3 % high; the dilute gas (rho* = 0.05) comes out within -0.17 to +0.10, e.g.
+    14.167 vs 14.071 at T* = 1.8. The ST value there is 14.184.
+- **Desjarlais 2013** (PRE 88, 062145; arXiv:1311.1840v2 pagination).
+  - The problem: the Lorentzian tail of the hard-sphere gas exceeds the total spectrum at high frequency (Figs. 1, 3,
+    pp. 3-4). There the gas weight is several times the oscillator weight, and liquid Na comes out about 0.4 k/atom
+    high (Fig. 2, p. 3).
+  - The fix: a Gaussian memory kernel (Eqs. 15-18, p. 4) that keeps F(0) and the hard-sphere low-frequency behaviour
+    (Eqs. 19-20). It gives a coherent short-time VACF and a fast-falling tail; fg <= fg_HS.
+  - Fitting B: from moments (Eqs. 29-30), or by matching the tail ("2PT-MF", p. 5).
+  - The hard-sphere weight is used "without modification", ln z included; only the ideal-gas part takes the new fg
+    (pp. 5-6).
+  - Validated on Na, Al, Sn, Ga and Fe near melting at ambient pressure, against Hultgren 1973 *total* entropies
+    (ionic + electronic, + magnetic for Fe). Agreement is within about 1 % (Fig. 10, p. 7), with 0.4 % statistical
+    error (p. 8). The Na bcc melt curve was checked against neural-network TI (Fig. 11).
+  - No gas-like, hot or low-density state was tested.
+- **Sun, Xian, Zhang, Zhang & Zhang 2017** (JCP 147, 194505; arXiv:1711.02041v1 pagination).
+  - (i) The ln z term is the (T, P) excess and is dropped (Eq. 12 vs 13, p. 3; App. B, p. 9).
+  - (ii) The gas spectrum is kept whole: closed-form 3 fg W, with negative remainder treated as auxiliary oscillators
+    (pp. 4-5).
+  - (iii) fg^delta = D/D0 with delta = 1.5, calibrated on Lennard-Jones Ar (pp. 5-6; App. A, Eqs. A1-A8).
+  - Tested on Lennard-Jones Ar against MBWR (Table I, p. 5), and on seven Sutton-Chen metals at melting density, Tm to
+    Tm + 1000 K, against their own TI (Table II, p. 7; App. C). Against TI:
+    - original 2PT: +0.03 to +0.21;
+    - without ln z only: -0.31 to -0.45;
+    - R2PT(1.0): -0.05 to -0.26;
+    - R2PT(1.5): -0.06 to +0.15 (worst for the softest potential, Al).
+  - Dilute Lennard-Jones gas (rho* = 0.05, T* = 1.8): every flavour is 0.04-0.16 high, and the original 2PT (14.23)
+    exceeds ST (14.18). This is the same pattern as our He at 1 GPa.
+  - They state that both Lin's and Desjarlais's results "rely on the ln(z) term" (p. 6), and that delta needs a TI
+    anchor per system (p. 7).
+
+### How we know which variant is "right" at each state
+- **He 8000 K / 1 GPa: solid.** The reference is ST plus the second and third virial terms (Aziz-Janzen-Moldover 1995 He
+  potential, or B anchored to the MLP; they agree to 0.005). It needs no first-principles EOS.
+- **He 8000 K / 10 GPa: moderate.** Two references differ by 0.1:
+  - MLP isotherm TI, 12.04 (12.01-12.07). It uses an approximate temperature derivative of Z.
+  - Militzer's PBE EOS, 12.145, extrapolated 3 % in density (bridges agree to 2e-4).
+- **He 10000 K / 40 and 60 GPa: weakest.** Militzer's EOS only, in range. Its absolute constant is uncertain by about
+  0.11 k_B/atom (three historical values) and its T-interpolation by about 0.05. Our MLP is 1.5 % stiffer than PBE.
+  The working band is +-0.3.
+- **MgSiO3: no independent reference.** GS26 is itself 2PT-MF with ln z, so agreement tests consistency only.
+- **Conclusion.** The 1 GPa point settles that 2PT-MF over-counts (above ST). The 10000 K points are where dropping ln z
+  appears to fit, but only to within the Militzer band. No variant is shown right for both He and MgSiO3.
+
+### Mixtures: does the bias cancel in a mixing entropy?
+Test of 2026-11-10 (post-processing only):
+- Inputs: the eight He-MgSiO3 mixture leaves of the mixing figure and their pure endmembers, all at 4 ps.
+- Where: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/results/mixture_test/`
+  (`mixture_test.py`).
+- The MF totals reproduce the figure's ionic dS to <= 0.004 J/mol/K.
+
+Per He atom, He in a mixture has a lower fg and a higher packing fraction than pure He at the same (T, P). The reason
+is mainly its lower diffusivity (Delta 2.0-4.1 against 5.6 at 8000 K / 10 GPa, 2.1-2.5 against 3.1-3.6 at 10000 K). The
+one-fluid density the code assigns to He is higher than in pure He at 8000 K and lower at 10000 K. Values below are mixture / pure, per He
+atom:
+
+| state | fg | g | fg ln z |
+|---|---|---|---|
+| 8000 K, 10 GPa | 0.59-0.76 / 0.83 | 0.07-0.14 / 0.05 | 0.23-0.35 / 0.18 |
+| 10000 K | 0.61-0.66 / 0.70-0.74 | 0.115-0.133 / 0.08-0.10 | 0.32-0.35 / 0.26-0.28 |
+| 8000 K, 1 GPa | 0.85-0.93 / 0.96 | — | 0.07-0.14 / 0.04 |
+
+So **the identified ln z over-count per He atom is larger in the mixture (+0.03 to +0.17), not absent.**
+
+Applying "no ln z" consistently to the mixture and both endmembers shifts the ionic dS_mix by:
+- -0.19 to -0.32 J/mol/K at 8000 K / 10 GPa and 10000 K (TdS -1.5 to -3.2 kJ/mol), against dS of 9-11 J/mol/K;
+- this is the net of a He part (-0.34 to -0.63) and a silicate part (+0.19 to +0.33), stable over 2-4 ps.
+- At 1 GPa it is +0.6 / +0.9, but there the silicate species fall back to the Lin limit (above) and the partition
+  differs between box types. The Lin-everywhere variant moves dS by -0.7 / -2.3 at 1 GPa, so treat those points as
+  method-limited.
+
+The ln z part of the bias therefore largely cancels in dS. The figure's "2PT everywhere" variant is the consistent one
+for the identified terms. Replacing only the pure-He value by a reference adds +1.8 to +3.8 J/mol/K and over-corrects,
+because He inside the mixture keeps (more than) the same over-count. Not settled without a free-energy calculation:
+- At the dense points the remainder excess differs between mixture and endmembers by up to 1.5 J/mol/K (silicate)
+  and 0.8 J/mol/K (He).
+  That difference mixes real non-ideal mixing with model error.
+- The one-fluid convention credits ideal mixing to all degrees of freedom; crediting the gas fraction only would lower
+  dS by up to 3.6 J/mol/K.
+- Errors common to both box types are invisible to this test.
+
+### Lennard-Jones code check
+*Placeholder: results of the Lennard-Jones check of this code against published 2PT / MBWR values will be added here
+(stage `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_LJ_code_check_20261110/`, in progress).*
 
 ### Practical guidance
-- Do not report a 2PT absolute entropy of a gas-like fluid (f above ~0.7, the tested range being f = 0.70-0.97; pure He) without a TI or EOS cross-check, and always
-  compare it with the ST value at the same T, V: S_2PT > S_ST is a failed check, not a result.
-- For a pure fluid use TI along an isotherm. With Z = PV/NkT from NVT runs at densities down to the virial regime,
-  and U_ex = mean potential energy per atom (the kinetic part is ideal) from the same runs:
+- Do not change the 2PT formula (ln z, gas model, delta) for production numbers without a TI anchor on the same
+  potential. The variants trade a He error for a silicate error.
+- Never report a 2PT absolute entropy of a gas-like fluid (fg above about 0.7; tested range fg = 0.70-0.97, pure He)
+  without a TI or EOS cross-check. Always compare it with ST at the same T and V: S_2PT > S_ST is a failed check, not
+  a result.
+- Use He 2PT entropies only inside differences (mixing quantities) whose cancellation has been checked as above, at a
+  common cutoff and route for all boxes.
+  - Check `run.stdout` for `BROYDN_EXIT MAXITS` in the tail match: that species is in the Lin limit.
+  - Never combine boxes whose species sit in different limits without saying so.
+- For a pure fluid, use TI along an isotherm. With Z = PV/NkT from NVT runs at densities down to the virial regime, and
+  U_ex = mean potential energy per atom from the same runs:
   F_ex/NkT = integral_0^rho (Z - 1) d rho'/rho' ,  S_ex/Nk = U_ex/NkT - F_ex/NkT ,  S = S_ST(T, rho) + S_ex .
-  Use B and C (virial) for the lowest densities. This is exact up to statistics and the integration; the MLP isotherm tool
-  `tools/mlp_eos_sex_8000K.py` uses an approximate temperature derivative of Z, so for a new state prefer the form above.
-- Mixtures have no equally simple route; keep any mixing-entropy result labelled as a 2PT upper-biased estimate.
+  Use B and C (virial) for the lowest densities.
+- For a mixture, a single TI of the mixing free energy at one composition (switching He on in the silicate, or both
+  species from ideal gas) is the decisive test of the mixing figure's entropy.
 
 ### References (checked 2026-11-10)
 - Lin, S.-T., Blanco, M., Goddard, W. A. III, J. Chem. Phys. 119, 11792-11805 (2003), doi:10.1063/1.1624057.
-  Bibliographic record verified in Crossref. **Full text not read** (publisher PDF refused an automated download); statements
-  about its formulas are taken from Sun et al. Eqs. 11-13 and Desjarlais Eq. 12, which quote it.
-- Desjarlais, M. P., "First-principles calculation of entropy for liquid metals", Phys. Rev. E 88, 062145 (2013),
-  doi:10.1103/PhysRevE.88.062145. Record verified in Crossref; full text read from arXiv:1311.1840v2 (page numbers above are arXiv's;
-  the journal version was not compared).
-- Sun, T., Xian, J., Zhang, H., Zhang, Z., Zhang, Y., "Two-phase thermodynamic model for computing entropies of liquids
-  reanalyzed", J. Chem. Phys. 147, 194505 (2017), doi:10.1063/1.5001798, arXiv:1711.02041. Record verified in Crossref; full text
-  read from arXiv:1711.02041v1 (page numbers above are arXiv v1's; the journal version was not compared).
+  Full text read (Caltech authors repository copy of the journal PDF).
+- Desjarlais, M. P., Phys. Rev. E 88, 062145 (2013), doi:10.1103/PhysRevE.88.062145. Full text read from
+  arXiv:1311.1840v2 (arXiv page numbers; the journal version was not compared).
+- Sun, T., Xian, J., Zhang, H., Zhang, Z., Zhang, Y., J. Chem. Phys. 147, 194505 (2017), doi:10.1063/1.5001798. Full
+  text read from arXiv:1711.02041v1 (arXiv page numbers; supplementary material and the journal version not obtained).
+- Gilmore, T., Stixrude, L., Nature 650, 60 (2026), Extended Data Table 2 (values as transcribed in the GS26 comparison
+  file above).
 - Aziz, R. A., Janzen, A. R., Moldover, M. R., Phys. Rev. Lett. 74, 1586-1589 (1995), doi:10.1103/PhysRevLett.74.1586
-  (record verified in Crossref; Table I parameters read from the page images in the test folder `refs/`).
+  (Table I parameters read from the page images in the 2026-11-08 test folder `refs/`).
+- Lai, P.-K., Hsieh, C.-M., Lin, S.-T., Phys. Chem. Chem. Phys. 14, 15206 (2012) (one-fluid rule; cited from the code
+  comments, not re-read).
+- PDFs of the first three: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/papers/`.
