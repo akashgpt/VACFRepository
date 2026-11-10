@@ -264,14 +264,31 @@ thermodynamic-integration (TI) anchor. Use He entropies only inside differences 
   ideal gas at the diluted density fg N/V.
 - Remainder: z - fg z_g, weighted by the quantum oscillator entropy; negative bins are kept (not clipped).
 
+**Conventions side by side (settled 2026-11-10).** In Lin's notation y = (pi/6) rho sigma^3 is the packing at the
+*system* density rho (Eq. 32: f = Delta y^(2/3)), and the gas component has density f rho and packing f y (Eq. 29).
+Desjarlais writes gamma = f y (p. 2), and that gamma is what `gamfind` returns.
+
+| implementation | ideal-gas term at | ln z and CS at | gas spectrum bookkeeping |
+|---|---|---|---|
+| Lin 2003 as published (Eqs. 20, 24, 29, 32, 36; pp. 11796-7) | "same temperature and density" as the hard-sphere gas, i.e. f rho (not written as a formula) | f y | numerical integral of S_g W_g; the part Fa where the Lorentzian exceeds the total is effectively not counted (Sun et al. p. 4) |
+| Desjarlais 2013 Eqs. 12-14 (p. 2), MF pp. 5-6 | Omega / (f N), explicit (Eq. 13); MF: the MF fg | gamma = f y | closed form 3 N k f W (Eq. 14), i.e. Fa counted |
+| this code (`main.f` 586-589, 598-601, 629-632, 657-660) | V_j / (N_j fg) = f rho (one-fluid) | gamma | closed form fg Wa; negative remainder kept |
+
+- The code's weight therefore *is* Lin's Eq. 36 as Desjarlais transcribes it.
+- What separates "Lin as published" from the code's Lorentzian (Lin) limit is only the Fa bookkeeping, not the weight.
+- The statement "ln z cancels the Carnahan-Starling excess to first order" holds in every reading, because both terms
+  are always evaluated at the same packing.
+
 **The Lin limit of the memory function.** As B -> infinity the Gaussian kernel becomes a delta function. Eq. 20 then
 gives A -> 2 alpha sqrt(B/pi), fg -> fg_HS, and the spectrum becomes Lin's Lorentzian (Desjarlais p. 4: "the hard sphere
-result is recovered"). When the tail match has no solution, Broyden drifts toward that limit.
+result is recovered"). With the code's closed-form bookkeeping this limit is the column "Lin weight, whole Lorentzian"
+below, not Lin as published. When the tail match has no solution, Broyden drifts toward that limit.
 - Measured case, MgSiO3 at 8000 K / 1 GPa: for Si no B satisfies the match at any cutoff >= 1 ps (scanned
   1e-8 to 1e9 fs^-2). Broyden stops at MAXITS with B = 5e4 fs^-2 and fg = 0.74046, against fg_HS = 0.74048.
-- So Si is silently scored with the Lin gas while Mg and O use the memory function. `run.stdout` shows it as
+- So Si is silently scored in the Lin limit while Mg and O use the memory function. `run.stdout` shows it as
   `BROYDN_EXIT MAXITS`.
-- The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa: Si in C4, and Mg, O and Si in C3.
+- The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa (Si in C4; Mg, O and Si in C3), and in the Lennard-Jones
+  gas-like state at every cutoff >= 15 ps (below).
 - No message is printed and the total is not flagged. Treat such totals as a different method.
 
 ### Why the (T, P) and (T, rho) hard-sphere excess entropies differ by ln z
@@ -296,20 +313,25 @@ exact B.
 - Variant names:
   - MF: this code's tail route;
   - "no ln z": the same partition, with Sun et al.'s Eq. 12 weight;
-  - Lin: Lorentzian gas with fg = fg_HS and the gas spectrum kept whole;
+  - Lin 2003 as published: Lorentzian gas with fg = fg_HS, Lin's weight, and the gas spectrum cut to min(fg z_g, z),
+    so Fa carries no entropy (Sun et al. p. 4). On the Lennard-Jones spectra it reproduces Lin's own Tables III and IV
+    to 0.04 (below).
+  - Lin weight, whole Lorentzian: the same, but with the whole Lorentzian in closed form. This is the code's Lin limit
+    and Sun's R2PT(1.0) plus ln z. It was labelled "Lin 2003" in the 2026-11-08 records and in the first version of this
+    table; that label was wrong.
   - R2PT(1.0) and R2PT(1.5): Sun et al.'s revised model with fluidicity exponent delta.
 
-| state | S_ST | reference | MF (ours) | MF four-moment | MF no ln z | Lin 2003 | Sun R2PT(1.0) | Sun R2PT(1.5) |
-|---|---|---|---|---|---|---|---|---|
-| He 8000 K, 1 GPa | 14.263 | 14.218 | 14.479 (10 ps: 14.451) | no root | 14.441 (14.414) | 14.550 (14.516) | 14.511 (14.478) | 14.475 (14.443) |
-| He 8000 K, 10 GPa | 12.357 | 12.04 (MLP); 12.145 (Militzer) | 12.547 | 12.558 | 12.367 | 12.801 | 12.610 | 12.566 |
-| He 10000 K, 40 GPa | 11.909 | 11.461 | 11.812 | 11.830 | 11.555 | 12.170 | 11.889 | 11.873 |
-| He 10000 K, 60 GPa | 11.677 | 11.119 | 11.418 | 11.438 | 11.133 | 11.808 | 11.495 | 11.494 |
-| MgSiO3 4000 K, 5 GPa | 14.301 | 11.03 +- 0.24 (GS26, itself 2PT-MF) | 11.119 | 11.136 | 10.677 | 11.526 | 10.996 | 11.185 |
-| MgSiO3 8000 K, 1 GPa | 16.215 | none | 15.001 (Si: Lin limit) | no root | 14.643 | 15.168 | 14.801 | 14.832 |
-| MgSiO3 8000 K, 10 GPa | 15.471 | none | 14.227 | 14.254 | 13.793 | 14.587 | 14.118 | 14.223 |
-| MgSiO3 10000 K, 40 GPa | 15.506 | none | 14.299 | no root | 13.868 | 14.713 | 14.238 | 14.348 |
-| MgSiO3 10000 K, 60 GPa | 15.384 | none | 13.966 | 14.003 | 13.518 | 14.411 | 13.911 | 14.044 |
+| state | S_ST | reference | MF (ours) | MF four-moment | MF no ln z | Lin 2003 as published | Lin weight, whole Lorentzian | Sun R2PT(1.0) | Sun R2PT(1.5) |
+|---|---|---|---|---|---|---|---|---|---|
+| He 8000 K, 1 GPa | 14.263 | 14.218 | 14.479 (10 ps: 14.451) | no root | 14.441 (14.414) | 14.469 (14.439) | 14.550 (14.516) | 14.511 (14.478) | 14.475 (14.443) |
+| He 8000 K, 10 GPa | 12.357 | 12.04 (MLP); 12.145 (Militzer) | 12.547 | 12.558 | 12.367 | 12.544 | 12.801 | 12.610 | 12.566 |
+| He 10000 K, 40 GPa | 11.909 | 11.461 | 11.812 | 11.830 | 11.555 | 11.854 | 12.170 | 11.889 | 11.873 |
+| He 10000 K, 60 GPa | 11.677 | 11.119 | 11.418 | 11.438 | 11.133 | 11.483 | 11.808 | 11.495 | 11.494 |
+| MgSiO3 4000 K, 5 GPa | 14.301 | 11.03 +- 0.24 (GS26, itself 2PT-MF) | 11.119 | 11.136 | 10.677 | 11.223 | 11.526 | 10.996 | 11.185 |
+| MgSiO3 8000 K, 1 GPa | 16.215 | none | 15.001 (Si: Lin limit) | no root | 14.643 | 15.124 | 15.168 | 14.801 | 14.832 |
+| MgSiO3 8000 K, 10 GPa | 15.471 | none | 14.227 | 14.254 | 13.793 | 14.324 | 14.587 | 14.118 | 14.223 |
+| MgSiO3 10000 K, 40 GPa | 15.506 | none | 14.299 | no root | 13.868 | 14.411 | 14.713 | 14.238 | 14.348 |
+| MgSiO3 10000 K, 60 GPa | 15.384 | none | 13.966 | 14.003 | 13.518 | 14.080 | 14.411 | 13.911 | 14.044 |
 
 - Cutoff dependence: across 1-4 ps (He 1 GPa: 2-10 ps) every He entry moves by <= 0.04.
 - No variant stays at or below S_ST at 1 GPa. None reaches all four He references.
@@ -318,6 +340,10 @@ exact B.
   still above S_ST.
 - Sun's recommended R2PT(1.5) does not help He (+0.26 to +0.53).
 - Every MgSiO3 value drops by 0.36-0.45 without ln z.
+- Lin as published is within -0.01 to +0.07 of MF for He, and 0.10-0.12 above MF for MgSiO3. Keeping the whole
+  Lorentzian adds a further +0.08 (1 GPa) to +0.33 (He, 10000 K) and +0.04 to +0.33 (MgSiO3). Ranking for He:
+  MF ~ Lin as published ~ four-moment (+0.01 to +0.02) < R2PT(1.5), R2PT(1.0) < Lin weight with whole Lorentzian.
+  The earlier sentence "Lin 2003 is +0.08 to +0.40 above MF" described the whole-Lorentzian column, not Lin 2003.
 
 **Gilmore & Stixrude 2026 (Nature 650, 60), Extended Data Table 2**, MgSiO3 4000 K, V = 12.63 A^3/atom, PBEsol,
 135 atoms: S = 11.03 +- 0.24 from 2PT-MF with ln z.
@@ -325,7 +351,8 @@ exact B.
   error); with S_e, 11.183 at 4 ps.
 - Pressure: P = 4.92 vs 5.00 GPa (`$HELP_SCRIPTS/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`).
 - This agreement tests our potential and pipeline against theirs within the same method. It says nothing about the
-  absolute accuracy of 2PT for silicates. Without ln z we would sit at -0.35, outside their error.
+  absolute accuracy of 2PT for silicates. Without ln z we would sit at -0.35, outside their error. Lin as published
+  gives 11.223 (+0.19, inside their error); the whole-Lorentzian form gives 11.526 (+0.50).
 
 ### Why it happens: the identified terms (2PT-MF, per atom)
 | state (cutoff) | fg | -fg ln fg | fg x CS excess | fg ln z | gas - fg S_ST | remainder - (1-fg) S_ST | S_2PT - S_ST | true S_ex |
@@ -339,9 +366,10 @@ exact B.
   term -fg ln fg, named as the cause in the first version of this section, is cancelled by the true excess.
 - The over-count is fg ln z at every state, plus the 8000 K remainder.
 - At 1 GPa the remainder is 3.36 % of the degrees of freedom but carries 0.633 k_B/atom. That is 6.3 k_B per remainder
-  degree of freedom, against 4.75 for a free one; with Lin's gas it is 8.0.
-- Lin's Lorentzian gas has a larger fg, and its tail exceeds the total spectrum (0.009-0.05 per DOF). This puts more
-  entropy in the remainder (+0.07 to +0.45 more than MF).
+  degree of freedom, against 4.75 for a free one; with the whole-Lorentzian Lin weight it is 8.0.
+- The Lorentzian gas has a larger fg, and its tail exceeds the total spectrum (0.009-0.05 per DOF).
+  - Kept in closed form, that tail puts more entropy in the remainder (+0.07 to +0.45 more than MF).
+  - Cutting it, as Lin did, removes most of that excess.
 - **Analogy, He2.** A He2 "molecule" at 8000 K / 1 GPa has 12.49 k_B/atom from translation and rotation (sigma = 2,
   r = 2.97 A). Adding one classical vibration gives 15.0, 14.2 or 13.6 k_B/atom at 100, 500 or 1500 cm^-1, against 14.26
   for free atoms. Oscillator entropy 1 + ln(kT/h nu) grows without bound as nu -> 0, while a free degree of freedom is
@@ -367,7 +395,14 @@ property of the fluid.
 - **Lin, Blanco & Goddard 2003** (JCP 119, 11792; Caltech authors repository copy, journal pagination).
   - Lorentzian hard-sphere gas: Eqs. 21-24, p. 11796.
   - fg = D/D0 (Eq. 26) with Enskog diffusion (Eqs. 27-30), giving the universal fluidicity equation (Eq. 34, p. 11797).
-  - Hard-sphere weight S_HS - S_IG = ln z + CS (Eq. 36, p. 11797), with S_IG "at the same temperature and density".
+  - Hard-sphere weight S_HS - S_IG = ln z(f y) + CS(f y) (Eq. 36, p. 11797), with S_IG "at the same temperature and
+    density". The surrounding text puts the gas component at density f rho with packing f y (Eq. 29), and y is the
+    system packing (Eq. 32, f = Delta y^(2/3)). So the ideal gas is taken at f rho, as Desjarlais Eq. 13 writes it.
+    This reading is confirmed numerically on the Lennard-Jones spectra (below); the alternative (ideal gas at rho)
+    misses Lin's liquid value.
+  - The entropy is the frequency integral Eq. 20. Sun et al. (p. 4) reproduce Lin's numbers only when the Lorentzian's
+    excess over the total (Fa) is left out. Our trimmed implementation of this reproduces Lin's Tables III and IV to
+    0.04 on Lennard-Jones.
   - Validated on 20 Lennard-Jones states against the MBWR equation of state (Table III, p. 11799). Dense liquids
     (rho* = 0.70, 0.85) come out 1.2-2.3 % high; the dilute gas (rho* = 0.05) comes out within -0.17 to +0.10, e.g.
     14.167 vs 14.071 at T* = 1.8. The ST value there is 14.184.
@@ -380,6 +415,9 @@ property of the fluid.
   - Fitting B: from moments (Eqs. 29-30), or by matching the tail ("2PT-MF", p. 5).
   - The hard-sphere weight is used "without modification", ln z included; only the ideal-gas part takes the new fg
     (pp. 5-6).
+  - His classic-2PT baseline uses the closed form Eq. 14, which counts Fa. Inference: part of the 0.4 k/atom he
+    attributes to the Lorentzian tail (Fig. 2) is this bookkeeping. Sun et al. p. 6 make the same point: the actual
+    difference between the two approaches is minor.
   - Validated on Na, Al, Sn, Ga and Fe near melting at ambient pressure, against Hultgren 1973 *total* entropies
     (ionic + electronic, + magnetic for Fe). Agreement is within about 1 % (Fig. 10, p. 7), with 0.4 % statistical
     error (p. 8). The Na bcc melt curve was checked against neural-network TI (Fig. 11).
@@ -437,8 +475,9 @@ Applying "no ln z" consistently to the mixture and both endmembers shifts the io
 - -0.19 to -0.32 J/mol/K at 8000 K / 10 GPa and 10000 K (TdS -1.5 to -3.2 kJ/mol), against dS of 9-11 J/mol/K;
 - this is the net of a He part (-0.34 to -0.63) and a silicate part (+0.19 to +0.33), stable over 2-4 ps.
 - At 1 GPa it is +0.6 / +0.9, but there the silicate species fall back to the Lin limit (above) and the partition
-  differs between box types. The Lin-everywhere variant moves dS by -0.7 / -2.3 at 1 GPa, so treat those points as
-  method-limited.
+  differs between box types. The whole-Lorentzian variant moves dS by -0.7 / -2.3 J/mol/K at 1 GPa and Lin as
+  published by +3.2 / +1.4, so treat those points as method-limited.
+- At the dense points, Lin as published moves dS by -0.20 to +0.33 J/mol/K, the same size as the ln z shift.
 
 The ln z part of the bias therefore largely cancels in dS. The figure's "2PT everywhere" variant is the consistent one
 for the identified terms. Replacing only the pure-He value by a reference adds +1.8 to +3.8 J/mol/K and over-corrects,
@@ -450,9 +489,75 @@ because He inside the mixture keeps (more than) the same over-count. Not settled
   dS by up to 3.6 J/mol/K.
 - Errors common to both box types are invisible to this test.
 
-### Lennard-Jones code check
-*Placeholder: results of the Lennard-Jones check of this code against published 2PT / MBWR values will be added here
-(stage `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_LJ_code_check_20261110/`, in progress).*
+### Lennard-Jones code check (2026-11-10)
+**In plain words.** The same front end and core were run on Lennard-Jones argon, whose exact entropy is known and for
+which Lin printed his own 2PT numbers. The code is right:
+- it reproduces Lin's model when the model is implemented as Lin did it;
+- the memory-function route is exact for the liquid and +0.07 for the dense fluid.
+
+The gas-like state shows the same over-count as hot He. There the core's memory-function match has no root, so the
+number is the Lorentzian limit.
+
+**What was run.** Record: `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_LJ_code_check_20261110/` (README,
+`results/final/`).
+- LAMMPS, 2048 atoms, `lj/cut` at 4 sigma, Nose-Hoover NVT; 800 ps production with velocities every 8 fs.
+- Lin's argon mapping (eps = 0.238 kcal/mol, sigma = 3.405 A).
+- Three Table III states: gas-like (rho*, T*) = (0.05, 1.8), dense supercritical (0.70, 1.8), liquid (0.85, 0.9).
+- Exact reference: the Johnson-Zollweg-Gubbins equation of state. The implementation reproduces the 48 P/E/S/A values
+  printed in Lin Table III to <= 0.001.
+- Cutoff 2.5 / 4 / 6 sigma and NVE vs NVT change the MF entropy by <= 0.02. Core D is 0.98-1.01 of the multi-origin
+  mean-square-displacement D.
+- Variant re-evaluation: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/lj_adjudicate.py` and
+  `he2pt_variants_sun.py`, `results/lj_*.tsv`.
+
+| k_B/atom | gas (0.05, 1.8) | dense (0.70, 1.8) | liquid (0.85, 0.9) |
+|---|---|---|---|
+| ideal gas (ST) | 14.183 | 11.544 | 10.310 |
+| exact (JZG EOS) | 14.071 | 9.509 | 6.898 |
+| core tail route (VACF cutoff 160 / 80 / 4 ps) | 14.242 (Lin limit: no tail root at any cutoff >= 15 ps) | 9.581 (MF) | 6.897 (MF) |
+| core four-moment route | 14.183 | 9.610 | 6.897 |
+| tail route without ln z | 14.140 | 9.098 | 6.414 |
+| Lin 2003 as published (our implementation, trimmed Fa) | 14.205 | 9.673 | 6.993 |
+| Lin weight, whole Lorentzian (= core Lin limit) | 14.242 | 9.886 | 7.221 |
+| Lin, Table III 2PT(Q) (p. 11799) | 14.167 | 9.697 | 7.019 |
+| Lin, Table IV 2PT(Q) (p. 11805), 160-2560 ps | 14.237-14.286 | - | 6.987-6.995 |
+
+**What it establishes.**
+- *About the code.* Our implementation of Lin's model reproduces his printed values to -0.03 to +0.04 at all three
+  states. The memory-function route is accurate where it has a root: 0.00 for the liquid, +0.07 for the dense fluid.
+  The four-moment route is +0.11 / +0.10 / 0.00 (gas / dense / liquid).
+- *About the model.* At the gas-like state every flavour is above exact: +0.13 for Lin as published, +0.17 for the
+  core in its Lin limit, and +0.10 to +0.22 for Lin's own numbers. A hard-sphere gas cannot carry the excess entropy of
+  the attractive well (exact S_ex = -0.113).
+  - Dropping ln z is 0.41 / 0.48 *too low* for the dense fluid and the liquid. This confirms on an exact reference that
+    ln z is a calibrated part of 2PT for dense fluids (as Sun et al. found for metals), not a removable error.
+- *The LJ gas excess above ST is smaller than He's.* The core gives +0.06 at 160 ps (He at 1 GPa: +0.19 to +0.23).
+  - The gas part is about the same (+0.06 for LJ vs +0.03 for He at 8000 K / 1 GPa).
+  - The LJ remainder is entropy-neutral: -0.003, i.e. 4.71 per remainder DOF against 4.73 for a free one. The He
+    remainder is +0.155, i.e. 6.3 against 4.75.
+  - Inference: the He remainder sits at a much smaller fraction of kT/h (effective 0.005 vs 0.024). Purely soft
+    repulsion at kT = 690 meV gives collisions that are far from the instantaneous hard-sphere ones, so the total
+    spectrum departs from the Lorentzian/MF shapes at low frequency.
+- *A convention error, not in our code.* The L7 lane's `lin_literal` puts the ideal gas at rho and evaluates CS and ln z
+  at f gamma = f^2 y. Its y = f^(5/2)/Delta^(3/2) is already Desjarlais's gamma = f y. It gives 14.179 / 9.646 /
+  7.101: it matches Lin at the gas and dense states, but is +0.08 (Table III) / +0.11 (Table IV) high at the liquid.
+  - The decomposition: its weight (ideal gas at rho, packing f gamma) lowers S by -0.06 / -0.24 / -0.12 relative to
+    the whole-Lorentzian form, and keeping Fa raises S by +0.04 / +0.21 / +0.23 relative to Lin as published.
+  - These two nearly cancel at the gas and dense states but not at the liquid. The agreement at the first two is
+    therefore a coincidence (inference); the liquid gap is its signature.
+- *Lin's own tables disagree.* For the gas, Table III gives 14.167 and Table IV gives 14.237-14.286 (windows of
+  160-2560 ps). For the liquid, Table III gives 7.019 (Q) / 6.988 (C) and Table IV gives 6.987-6.995 / 6.957-6.965.
+  Checked on the rendered pages. Quote both.
+
+**Practical rules from this check.**
+- Argon's velocity memory is ps (liquid) to tens of ps (gas): use 8 fs frames and cutoffs up to a few times the D
+  plateau, never the 0.5-4 ps helium plan.
+  - The helium `run_leaf.sh` hard-codes the MD step (0.1 fs) and frame spacing (0.5 fs). Use the stage copy
+    `pipeline/run_leaf_lj.sh` (TS_FS, SPACING_FS) for any other time scale.
+  - A convergent gas-like state needs windows of >= 3 x the longest cutoff.
+- Before reading a gas-like tail-route number as "memory function", check `run.stdout` for `BROYDN_EXIT MAXITS`. If
+  present, the number is the Lin limit (whole Lorentzian).
+- Quote Lin's gas value as 14.17-14.29 (Tables III and IV), not as one number.
 
 ### Practical guidance
 - Do not change the 2PT formula (ln z, gas model, delta) for production numbers without a TI anchor on the same
