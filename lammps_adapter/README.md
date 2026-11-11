@@ -3,8 +3,9 @@
 Conceptually, the Python frontend extracts an atomic, multiple-time-origin VACF
 from LAMMPS direct velocities.  The experimental Fortran driver then supplies that
 VACF and its physical metadata to copied upstream cosine-transform and 2PT-MF
-regions.  It is not a replacement entropy model.  The original
-`VACFRepository` remains untouched.  The atomic VACF frontend is validated by
+regions.  It is not a replacement entropy model.  Since 2026-10-25 the core in
+this repository carries small documented fixes (`CHANGES_fixes-20261025.md`),
+and the adapter copies those sources.  The atomic VACF frontend is validated by
 the controls below.  Fluid 2PT-MF entropy and absolute molecular entropy remain
 experimental scientific gates.
 
@@ -95,14 +96,18 @@ zero.  A run needs return code zero, a complete finite VDOS table with the
 exact row count derived from the handoff lag count, the analogous gas VDOS
 table for fluid mode, a finite final entropy row, no `PAUSE`, and no reported
 floating-point exception.  This checks output completeness and arithmetic
-markers only; it is not a physical-validity test.
+markers only; it is not a physical-validity test.  The receipt also records,
+per species, the status of the memory-function tail match (`tailmatch`:
+`memory_function` or `lorentzian_limit_fallback`, with the residual at the
+returned B) and lists `fallback_species`; see "The Lin limit of the memory
+function" below.
 
 The current small random fixture compiles but is rejected as an invalid core
 estimate.  A reproducible positive Gaussian VACF control reaches finite VDOS,
 moments, Gamma, hard-sphere gas fractions, and `bfind4`; the unchanged upstream
 high-frequency `bfindm` then emits `PAUSE MAXITS exceeded in broydn`.  One
 bounded gas-plus-oscillator numerical stress control also reaches Gamma and gas
-fractions before the same untouched solver failure.  Its exponential component
+fractions before the same solver failure.  Its exponential component
 has an origin cusp and is not a physically admissible finite-moment 2PT-MF gas
 reference, so it does not establish a general fluid-core failure.  The runner
 rejects both return-code-zero failures.  The upstream `--solid` branch completes the controlled Gaussian
@@ -114,10 +119,17 @@ diffusion uncertainty changed from NaN to finite values.  This is a solid-core
 smoke only, not a fluid result or absolute molecular entropy validation.  No
 formula-level repair is authorized from these receipts.
 
-Therefore a complete fluid entropy result and numerical original-versus-handoff
-VDOS, diffusion, moments, and entropy parity are still open gates.  A controlled
-original-XDATCAR reconstructed-velocity reference with matched compiler/P1
-settings is required before certifying fluid entropy.  This adapter does not
+The paragraphs above record the September 2026 state.  Status 2026-11-10: the
+original-program-versus-adapter comparison was run on 2026-10-25
+(`/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_parity_lars_vs_lammps_20261025/stage12_run2/stage12.json`).
+Given the same VACF, the original main program and the adapter driver wrote
+bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127` and the same
+per-element entropies (largest difference 0).  From the same 4 ps LAMMPS run, the
+original's position-derived VACF and the adapter's direct-velocity VACF differ by
+at most 1.4e-3 (normalized).  Reference-fluid tests (Lennard-Jones against an exact
+equation of state; MgSiO3 against Gilmore & Stixrude 2026) are in
+`test_core_reference_fluids.py`.  These verify the code path, not the 2PT model:
+fluid 2PT entropy remains an approximate model (sections below).  This adapter does not
 decide trajectory collection: equilibrium, GPU, and I/O acceptance gates remain
 separate from the validated atomic-VACF analysis path.
 
@@ -265,6 +277,9 @@ thermodynamic-integration (TI) anchor. Use He entropies only inside differences 
   fg Wa (closed form via the sum rule) (`main.f` lines 586-589, 598-601, 629-632, 657-660). This is Lin Eq. 36 with the
   ideal gas at the diluted density fg N/V.
 - Remainder: z - fg z_g, weighted by the quantum oscillator entropy; negative bins are kept (not clipped).
+- The printed diagnostic columns `solid/(1-fgas)` and `fgas_unwtd_mean` (called `fgasmean` before 2026-11-10) use the
+  UNWEIGHTED mean of the species gas fractions, sum_j fg_j / ntyp, not the atom-weighted one (C3 8000 K / 1 GPa,
+  0.5 ps: 0.779 vs 0.811). Neither enters the total entropy.
 
 **Conventions side by side (settled 2026-11-10).** In Lin's notation y = (pi/6) rho sigma^3 is the packing at the
 *system* density rho (Eq. 32: f = Delta y^(2/3)), and the gas component has density f rho and packing f y (Eq. 29).
@@ -288,8 +303,10 @@ below, not Lin as published. When the tail match has no solution, Broyden drifts
 - Measured case, MgSiO3 at 8000 K / 1 GPa: for Si no B satisfies the match at any cutoff >= 1 ps (scanned
   1e-8 to 1e9 fs^-2). Broyden stops at MAXITS with B = 5e4 fs^-2 and fg = 0.74046, against fg_HS = 0.74048.
 - So Si is scored in the Lin limit while Mg and O use the memory function.
-- The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa (Si in C4; Mg, O and Si in C3), and in the Lennard-Jones
-  gas-like state at every cutoff >= 15 ps (below).
+- The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa, and in the Lennard-Jones gas-like state at every
+  cutoff >= 15 ps (below). C4: Si at every cutoff, O at >= 6 ps and in one of the five 8 ps blocks at 4 ps (at 4 ps in
+  the full window O has a root, but at B = 4.1 fs^-2, close to the limit). C3: O and Si at every cutoff, Mg at >= 1 ps.
+  (Audit review 2026-11-10, `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/vacf_audit_review_20261110/`.)
 - **Warning line (added 2026-11-10).** When the tail match ends at Broyden's MAXITS, the core prints one line per
   affected species on standard output and changes no number:
   `WARNING_TAILMATCH_NO_ROOT species  3 Si cutoff_fs      4000.000 Bg_fs-2   4.95...E+04 : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit`.
@@ -298,9 +315,22 @@ below, not Lin as published. When the tail match has no solution, Broyden drifts
     which Broyden stopped.
   - In the plain core the legacy `pause` that follows still ends the run (stdin closed). Instrumented flows that turn
     pauses into prints go on and now say so.
-  - Only the MAXITS exit is flagged, not a `check` exit. Most `check` exits sit within TOLX of a root (the stale-residual
-    exit in `CHANGES_fixes-20261025.md`). The Lennard-Jones gas at cutoffs <= 10 ps ends on `check` with a residual of
-    up to 6 % and is *not* flagged (whether a root exists there was not checked).
+  - Only the MAXITS exit means "no root". Measured over every stored tail match of the He-MgSiO3 leaves and the 4 sigma
+    Lennard-Jones runs (5512 solves): every MAXITS exit has no root (no sign change of the residual for B = 1e-10 to 1e9 fs^-2), and
+    every other exit returns a B within 1.5e-7 fs^-2 of a root.
+  - Broyden's own convergence label is not reliable: `lnsrch` discards any final step below TOLX x max(B, 1) = 1e-7
+    fs^-2 and returns the previous iterate while keeping the residual of the discarded trial point, so `broydn` reports
+    TOLF for a point whose residual is above TOLF (3903 of 3933 TOLF exits in the He-MgSiO3 leaves). Moving B to the
+    exact root changes the total entropy by <= 4e-6 k_B/atom in every case quoted in our records; for argon, whose B is
+    small, the returned B lies up to 2 % from the root at the gas state's 1-8 ps cutoffs (entropy change up to 0.013).
+- **Status line (added 2026-11-10).** After every tail match the core prints
+  `TAILMATCH species  1 Mg Bg_fs-2   2.97...E-02 residual_rel  8.9E-07 maxits  0`: the residual |F|/z(f_match)
+  recomputed at the B actually returned (not Broyden's possibly stale one; an extra evaluation, no number changes) and
+  the MAXITS flag. The `WARNING_TAILMATCH_NO_ROOT` line is also written to `vacfout`, next to the entropy table.
+  - `run_fortran_handoff.py` turns these into `tailmatch` (per species: `memory_function` or
+    `lorentzian_limit_fallback`, residual, B) and `fallback_species` in `run_report.json`, and repeats a warning on
+    the command line. The He-MgSiO3 gather tables carry the same status as columns (`tailmatch` per species;
+    `tailmatch_fallback_species` and `n_blocks8_with_fallback` per leaf).
   - Treat a flagged total as a different method (Lin limit), and never mix it with memory-function totals unannounced.
 
 ### Why the (T, P) and (T, rho) hard-sphere excess entropies differ by ln z
@@ -469,6 +499,16 @@ property of the fluid.
     exceeds ST (14.18). This is the same pattern as our He at 1 GPa.
   - They state that both Lin's and Desjarlais's results "rely on the ln(z) term" (p. 6), and that delta needs a TI
     anchor per system (p. 7).
+
+### Standing of the ln z term in the literature (checked 2026-11-10)
+- Sun et al. 2017 (ln z belongs to the fixed-pressure excess) has about 20 citations and no comment or erratum. Malviya et
+  al. 2022 and Jung et al. 2021 restate it as correct, Yoon et al. 2020 adopt it, and FixXPT (Ramji et al. 2026) makes the
+  ln z-free weight its default (Lin and Desjarlais kept as options). None of them benchmarks entropy against TI or experiment (text searched).
+- The only independent quantitative test (Buarque, Gascon & Pascal 2026, same trajectories) finds the ln z-free form too low
+  (RMS 0.33 k_B/atom for Lennard-Jones liquids and Sutton-Chen metals) and Lin / Desjarlais with ln z at 0.14-0.16. For water
+  ln z also moves 2PT toward the free-energy value. Sun's own Table I has the ln z-free form 0.4 low for liquid argon.
+- Our Lennard-Jones check agrees (below). The planetary memory-function papers do not cite Sun; that they keep ln z is
+  inferred from their use of Desjarlais's method. Sources and caveats: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/sun2017_standing_20261110/NOTES.md`.
 
 ### How we know which variant is "right" at each state
 - **He 8000 K / 1 GPa: solid.** The reference is ST plus the second and third virial terms (Aziz-Janzen-Moldover 1995 He

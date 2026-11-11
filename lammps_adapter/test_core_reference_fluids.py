@@ -42,10 +42,11 @@ _trapezoid = getattr(np, "trapezoid", None) or np.trapz  # NumPy >= 2.0 renamed 
 FIXTURE_DIR = HERE / "tests" / "fixtures"
 UPSTREAM = HERE.parent  # VACFRepository root holding main.f, P1, const.inc and the Fortran sources
 HAS_GFORTRAN = shutil.which("gfortran") is not None
-CORE_COLUMNS = ("gas2", "gasm", "solid", "solid_over_1mfg", "fgasmean", "solidpure", "ideal", "minus_excess", "total", "total_J_g_K")
+CORE_COLUMNS = ("gas2", "gasm", "solid", "solid_over_1mfg", "fgas_unwtd_mean", "solidpure", "ideal", "minus_excess", "total", "total_J_g_K")
 
 # Recorded on 2026-11-10 (gfortran, flags of the core makefile; Stellar, ALCHEMY_env Python).  "total"/"ideal" in k_B/atom as printed by
-# the core (5 decimals); "fg" = mean gas fraction; "exact" = JZG at the run's own T and V (LJ only).  See REFERENCE_FLUIDS.md.
+# the core (5 decimals); "fg" = UNWEIGHTED mean of the species gas fractions (core column fgas_unwtd_mean; f_g itself for one
+# species); "exact" = JZG at the run's own T and V (LJ only).  See REFERENCE_FLUIDS.md.
 FIXTURES = {
 	"gas": {"file": "lj_gas_rho0.05_T1.8.handoff.gz"},
 	"dense": {"file": "lj_dense_rho0.70_T1.8.handoff.gz"},
@@ -256,11 +257,11 @@ class CoreReferenceFluidTests(unittest.TestCase):
 			self.assertTrue(receipt["finite_vdos"] and receipt["finite_entropy"], key)
 
 	def test_regression_total_entropy(self) -> None:
-		"""Core total entropy and mean gas fraction equal the recorded values (tolerance 2e-4 k_B/atom; 1e-4 on f_g)."""
+		"""Core total entropy and unweighted mean gas fraction equal the recorded values (tolerance 2e-4 k_B/atom; 1e-4 on f_g)."""
 		for key, expected in EXPECTED.items():
 			row = self.runs[key]["row"]
 			self.assertAlmostEqual(row["total"], expected["total"], delta=REGRESSION_TOLERANCE, msg=key)
-			self.assertAlmostEqual(row["fgasmean"], expected["fg"], delta=1.e-4, msg=key)
+			self.assertAlmostEqual(row["fgas_unwtd_mean"], expected["fg"], delta=1.e-4, msg=key)
 
 	def test_lj_liquid_and_dense_agree_with_exact_entropy(self) -> None:
 		"""Memory-function entropy minus JZG: liquid within +-0.03 (measured -0.001), dense in [+0.04, +0.11] (measured +0.076).

@@ -80,6 +80,18 @@ class CoreRunnerTests(unittest.TestCase):
 		self.assertTrue(report["legacy_pause_seen"])
 		self.assertFalse(report["accepted"])
 
+	def test_labels_tail_match_fallback_per_species(self) -> None:
+		"""A species without a tail-match root is reported as a Lorentzian-limit fallback, never as memory function."""
+		(self.build_dir / "core_handoff.txt").write_text("VACF_HANDOFF_V1\n2 2 8 0.1 1000 1000\nMg 1 24.3 1 1 1 1\nSi 1 28.1 1 1 1 1\n")
+		stdout = ("TAILMATCH species  1 Mg Bg_fs-2   2.97e-02 residual_rel   8.9E-07 maxits  0\n"
+			"WARNING_TAILMATCH_NO_ROOT species  2 Si cutoff_fs 4000.000 Bg_fs-2 4.95e+04 : no tail-match root\n"
+			"TAILMATCH species  2 Si Bg_fs-2   4.95e+04 residual_rel   1.6E-01 maxits  1\n")
+		report = self.run_with(completed=subprocess.CompletedProcess([], 0, stdout, ""))
+		self.assertEqual(report["tailmatch"]["Mg"]["status"], "memory_function")
+		self.assertEqual(report["tailmatch"]["Si"]["status"], "lorentzian_limit_fallback")
+		self.assertAlmostEqual(report["tailmatch"]["Si"]["residual_rel"], 0.16)
+		self.assertEqual(report["fallback_species"], ["Si"])
+
 
 if __name__ == "__main__":
 	unittest.main(verbosity=2)

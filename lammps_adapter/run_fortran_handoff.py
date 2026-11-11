@@ -106,6 +106,39 @@ def finite_entropy_row(path: Path) -> bool:
 	return False
 
 
+def tailmatch_status(stdout: str, handoff: Path) -> dict:
+	"""Per-species status of the memory-function tail match, read from the core's own stdout lines.
+
+	The core prints ``TAILMATCH species <j> <El> Bg_fs-2 <B> residual_rel <r> maxits <0|1>`` after every tail match
+	(residual |F|/z(f_match) recomputed at the B actually returned) and ``WARNING_TAILMATCH_NO_ROOT species <j> ...``
+	when broydn stopped at MAXITS.  A species with no root is scored in the Lorentzian (Lin 2003) limit, which is a
+	different gas model, so it is labelled ``lorentzian_limit_fallback`` and never ``memory_function``.
+
+	Args:
+		stdout: Captured core stdout.
+		handoff: The build's ``core_handoff.txt`` (species names, in core order).
+
+	Returns:
+		{species: {"status", "residual_rel", "Bg_fs2"}}; ``not_reached`` for a species the run never matched
+		(e.g. the stock core stopped at a legacy PAUSE first).
+	"""
+	lines = handoff.read_text().splitlines()
+	count = int(lines[1].split()[0])
+	names = [lines[2 + index].split()[0] if len(lines) > 2 + index and lines[2 + index].split() else str(index + 1) for index in range(count)]
+	status = {name: {"status": "not_reached", "residual_rel": None, "Bg_fs2": None} for name in names}
+	for line in stdout.splitlines():
+		tokens = line.split()
+		if len(tokens) >= 9 and tokens[0] == "TAILMATCH" and tokens[1] == "species":
+			index = int(tokens[2]) - 1
+			status[names[index]] = {"status": "lorentzian_limit_fallback" if tokens[-1] == "1" else "memory_function",
+				"residual_rel": float(tokens[7]), "Bg_fs2": float(tokens[5])}
+	for line in stdout.splitlines():  # the warning alone also marks the fallback (older cores print no TAILMATCH line)
+		tokens = line.split()
+		if len(tokens) >= 3 and tokens[0] == "WARNING_TAILMATCH_NO_ROOT":
+			status[names[int(tokens[2]) - 1]]["status"] = "lorentzian_limit_fallback"
+	return status
+
+
 def run_core(build_dir: Path, timeout_seconds: float = 120.) -> dict:
 	"""Run one fresh build directory with stdin closed and inspect artifacts.
 
@@ -151,12 +184,15 @@ def run_core(build_dir: Path, timeout_seconds: float = 120.) -> dict:
 		"finite_vdos": finite_table_complete(build_dir / "vdos.txt", species + 1, expected_rows),
 		"finite_gas_vdos": finite_table_complete(build_dir / "vgas.txt", species + 1, expected_rows),
 		"finite_entropy": finite_entropy_row(vacfout),
+		"tailmatch": tailmatch_status(stdout, build_dir / "core_handoff.txt"),
 		"stdout": stdout,
 		"stderr": stderr,
 	}
 	report["accepted"] = bool(return_code == 0 and not timed_out and report["finite_vdos"]
 		and (solid_branch or report["finite_gas_vdos"]) and report["finite_entropy"]
 		and not report["legacy_pause_seen"] and not report["floating_point_exception_seen"])
+	# A Lorentzian-limit species makes the total a mixed-model value: name it next to the verdict, never hide it.
+	report["fallback_species"] = [name for name, item in report["tailmatch"].items() if item["status"] == "lorentzian_limit_fallback"]
 	(build_dir / "run_report.json").write_text(json.dumps(report, indent=2) + "\n")
 	return report
 
@@ -172,6 +208,9 @@ def main() -> None:
 	except (ValueError, OSError) as error:
 		parser.exit(2, f"Stopped: {error}\n")
 	print(json.dumps(report, indent=2))
+	if report["fallback_species"]:
+		print("WARNING: no tail-match root for " + ", ".join(report["fallback_species"])
+			+ "; the entropy is a Lorentzian-limit (Lin 2003) value for these species, not a memory-function value.")
 	if not report["accepted"]:
 		parser.exit(2, "Stopped: no complete finite entropy artifact; inspect run_report.json.\n")
 

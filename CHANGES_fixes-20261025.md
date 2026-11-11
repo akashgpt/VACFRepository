@@ -143,3 +143,27 @@ production binaries) with the makefile flags:
 - Lennard-Jones gas (rho* = 0.05, T* = 1.8; cutoffs 20 and 160 ps): one warning for Ar at each cutoff, all other output identical;
 - plain (uninstrumented) adapter build, MgSiO3 8000 K / 1 GPa, 4 ps: the run still ends at the legacy `PAUSE MAXITS exceeded in broydn`
   before any warning or entropy is printed, as before.
+
+## Tail-match status line, residual at the returned point, relabelled mean gas fraction (2026-11-10, audit review)
+
+| hash | file | change | intended effect on results |
+|---|---|---|---|
+| (this commit) | bfindm.f | after `broydn`, evaluate the tail-match residual once more at the returned B (`funcv`) and keep \|F\|/z(f_match) in `COMMON /brres/`; new `function rtail()` returns it (implicitly real, written without a `return` line so the pipelines' single `\treturn\n\tend` anchor of `bfindm.f` stays unique) | none (extra evaluation; x, B, A, fg unchanged) |
+| (same) | main.f | loop 51: one stdout line per species, `TAILMATCH species <j> <El> Bg_fs-2 <B> residual_rel <r> maxits <0\|1>`; the existing `WARNING_TAILMATCH_NO_ROOT` line is also written to `vacfout` | print only |
+| (same) | main.f | entropy-table header `fgasmean` -> `fgas_unwtd_mean` (both prints); comment: it is the unweighted species mean, used only in two diagnostic columns | header text only |
+| (same) | lammps_adapter/run_fortran_handoff.py | `run_report.json` gains `tailmatch` (per species: `memory_function` / `lorentzian_limit_fallback` / `not_reached`, residual, B) and `fallback_species`; the CLI repeats a warning | receipt fields only; `accepted` unchanged |
+
+Why: Broyden's convergence label can be stale (`lnsrch` resets x to the previous iterate when the last step is below
+TOLX x max(\|x\|,1) and leaves the residual of the discarded trial point in `fvec`), and a Lorentzian-limit species (MAXITS) was
+labelled nowhere in the stock outputs. Measured over 5512 stored tail matches (He-MgSiO3 leaves, Lennard-Jones 4 sigma runs):
+3903 of 3933 TOLF exits return a B whose residual is above TOLF, yet every non-MAXITS exit is within 1.5e-7 fs^-2 of a root and
+moving B to the root changes the quoted totals by <= 4e-6 k_B/atom; every MAXITS exit has no root. Record:
+`$HELP_SCRIPTS/reviews/He_MgSiO3/tests/vacf_audit_review_20261110/`. The solution path is deliberately unchanged (the
+`if(check) f=fmin(x)` fix above changes it).
+
+Verification: the four reference-fluid fixtures, built from a031b62 and from this tree, stock and with pauses turned into prints:
+`vdos.txt`, `vgas.txt`, `damp.txt`, `fort.124/125/127` byte-identical, `vacfout` and stdout identical after removing the new lines
+and mapping the header back; entropy rows identical (`.../VACF_audit_review_20261110/pass2/identity/identity.json`). Adapter
+tests: 31/31 (30 existing + 1 for the receipt status). Anchors used by `run_cases.patch_caller` / `patch_broydn` / `patch_driver` /
+`scan_core.patch_species` are unchanged.
+

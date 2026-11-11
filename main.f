@@ -659,6 +659,13 @@ C  No tail-match root: broydn stopped at MAXITS and Bg has drifted toward the Lo
 	 if (nbrmax() .eq. 1) print '(a,i3,1x,a2,a,f14.3,a,es25.16,a)', 'WARNING_TAILMATCH_NO_ROOT species',jtyp,atom(jtyp),
      &   ' cutoff_fs',nintegrate*potim,' Bg_fs-2',Ba(jtyp),
      &   ' : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit'
+C  The same warning in vacfout, next to the entropy table it qualifies.
+	 if (nbrmax() .eq. 1) write(12,'(a,i3,1x,a2,a,f14.3,a,es25.16,a)') 'WARNING_TAILMATCH_NO_ROOT species',jtyp,atom(jtyp),
+     &   ' cutoff_fs',nintegrate*potim,' Bg_fs-2',Ba(jtyp),
+     &   ' : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit'
+C  Status of every tail match (print only): the residual at the returned B (not broydn's possibly stale one) and the MAXITS flag.
+	 print '(a,i3,1x,a2,a,es25.16,a,es12.4,a,i2)', 'TAILMATCH species',jtyp,atom(jtyp),' Bg_fs-2',Ba(jtyp),
+     &   ' residual_rel',rtail(),' maxits',nbrmax()
 	 debrog = sqrt(hplanck**2/(2.*pi*wmass(jtyp)/1000./avn*boltzk*temp))
 	 xfrac = float(natyp(jtyp))/float(natom)
 	 Wa(jtyp) = 2.5 - log(debrog**3/(vatyp(jtyp)*1.e-30)*natyp(jtyp)*fgas(jtyp)) 
@@ -725,6 +732,8 @@ C  Compute solid entropy Eqs. 4,5,6
         print '(a44,99f12.5)', 'Zeroth moment of solid VDOS (cm-1,K)',exp(theta0)*Wavenumbers,exp(theta0)*Wavenumbers*hcok
         write(12,'(a44,99f12.5)') 'Zeroth moment of solid VDOS (cm-1,K)',exp(theta0)*Wavenumbers,exp(theta0)*Wavenumbers*hcok
 
+C  fgasmean: UNWEIGHTED mean of the species gas fractions (sum/ntyp, not atom-weighted); used only in the two printed
+C  diagnostic columns 'solid/(1-fgas)' and 'fgas_unwtd_mean', never in the total entropy.
 	fgasmean = 0.
 	smix = 0.
 	do 61 jtyp=1,ntyp
@@ -736,11 +745,11 @@ C  Compute solid entropy Eqs. 4,5,6
 
 C  Compute total entropy
 	ent = entgas + entsol
-	print '(a12,99a16)', 'Entropy (Nk)','gas2','gasm','solid','solid/(1-fgas)','fgasmean','solidpure'
+	print '(a12,99a16)', 'Entropy (Nk)','gas2','gasm','solid','solid/(1-fgas)','fgas_unwtd_mean','solidpure'
      &   ,'Ideal Gas','-Excess','Total','Total(J/g/K)'
 	print '(12x,99f16.5)', entgas2,entgasm,entsol,entsol/(1.-fgasmean),fgasmean,entsolpure
      &   ,SIG,SIG-ent-smix,ent+smix,(ent+smix)/cellmass*Rgas*natom
-	write(12,'(a12,99a16)') 'Entropy (Nk)','gas2','gasm','solid','solid/(1-fgas)','fgasmean','solidpure'
+	write(12,'(a12,99a16)') 'Entropy (Nk)','gas2','gasm','solid','solid/(1-fgas)','fgas_unwtd_mean','solidpure'
      &   ,'Ideal Gas','-Excess','Total','Total(J/g/K)'
 	write(12,'(12x,99f16.5)') entgas2,entgasm,entsol,entsol/(1.-fgasmean),fgasmean,entsolpure
      &   ,SIG,SIG-ent-smix,ent+smix,(ent+smix)/cellmass*Rgas*natom

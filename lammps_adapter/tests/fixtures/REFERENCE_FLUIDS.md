@@ -18,7 +18,7 @@ Origin of the MgSiO3 handoff: pure MgSiO3, 6860 atoms, i21 MLP, NVT 50 ps at 400
 of `helpful_scripts/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`.
 
 ## Expected numbers (k_B/atom; core `vacfout` "Entropy (Nk)" row, gfortran, core makefile flags)
-| fixture | core total (recorded) | mean gas fraction | ideal-gas term | exact (JZG) | total - exact | full-resolution value (shift by thinning) |
+| fixture | core total (recorded) | unweighted mean gas fraction (core `fgas_unwtd_mean`; MgSiO3 atom-weighted: 0.2564) | ideal-gas term | exact (JZG) | total - exact | full-resolution value (shift by thinning) |
 |---|---|---|---|---|---|---|
 | gas | 14.24302 (Lorentzian limit, unconverged tail solve) | 0.93408 | 14.18327 | 14.07076 | +0.1723 | 14.2420 (+0.001) |
 | dense | 9.58541 | 0.49858 | 11.54411 | 9.50945 | +0.0760 | 9.58096 (+0.0045) |
