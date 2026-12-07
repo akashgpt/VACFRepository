@@ -1,10 +1,14 @@
-VACF by L. Stixrude 2019-
+VACF by L. Stixrude 2019. Modified by A. Gupta 2026.
+
+= = =
 
 Citations.  If you use this branch of VACF, please cite the following paper:
 
 Wilson and Stixrude, Entropy, dynamics, and freezing of CaSiO3 liquid, Geochimica et Cosmochimica Acta, 302, 1-17, 2021.
 
 Gupta and Deng, Helium-silicate miscibility in super-Earths and sub-Neptunes. arXiv.
+
+= = =
 
 > **`ALCHEMY` branch: Lars Stixrude's VACF code with fixes to the Fortran core and a LAMMPS front end.**
 >
