@@ -1,13 +1,13 @@
-# LAMMPS atomic VACF adapter: validated frontend, experimental fluid core
+# LAMMPS atomic VACF adapter
 
 Conceptually, the Python frontend extracts an atomic, multiple-time-origin VACF
-from LAMMPS direct velocities.  The experimental Fortran driver then supplies that
+from LAMMPS direct velocities.  The Fortran driver then supplies that
 VACF and its physical metadata to copied upstream cosine-transform and 2PT-MF
 regions.  It is not a replacement entropy model.  Since 2026-10-25 the core in
 this repository carries small documented fixes (`CHANGES_2026.md`),
 and the adapter copies those sources.  The atomic VACF frontend is validated by
-the controls below.  Fluid 2PT-MF entropy and absolute molecular entropy remain
-experimental scientific gates.
+the controls below.  It is atomic: it does not separate molecular translation,
+rotation and vibration (see "Scientific limits").
 
 ## Measured frontend status
 

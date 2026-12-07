@@ -40,8 +40,7 @@ that one is ours. Changes are listed newest first. The second part of this file,
     comes first and, with standard input closed, still ends the run. The entropy-table header
     `fgasmean` is renamed `fgas_unwtd_mean`, because it is the unweighted mean over species. The
     comment on `smix` now matches the code.
-  - Limits stated in the guide: the atomic VACF front end is validated, but fluid 2PT-MF entropy and
-    absolute molecular entropy remain experimental. For hot pure helium the 2PT absolute entropy is
+  - Helium record from the guide: for hot pure helium the 2PT absolute entropy is
     too high, by 0.23 to 0.55 k_B per atom at the four states tested, and at 8000 K and 1 or 10 GPa it
     even exceeds the ideal-gas (Sackur-Tetrode) value, which no classical fluid can do. Use helium 2PT
     entropies only inside differences whose cancellation has been checked (guide section "Known
