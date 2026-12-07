@@ -8,6 +8,26 @@ This branch starts from its `master` at commit `219055f` ("scaling", 2024-07-11)
 that one is ours. Changes are listed newest first. The second part of this file,
 [Test record of the core fixes](#test-record-of-the-core-fixes), records what was tested for every core fix.
 
+- **2026-12-07: one settings file and one command for the LAMMPS route.** A LAMMPS run used to need three
+  commands with many command-line options. Its settings can now sit in one file, `P1_MLMD`, in the style
+  of `P1`, and one command runs the three steps. The three scripts and their options are unchanged, so
+  given settings give the same result as before.
+  - `lammps_adapter/P1_MLMD`: a commented template with one `name = value` line per setting. It uses
+    Lars's names where the meaning is the same: `dampfactor` (the time in fs at which the VACF is
+    multiplied by 0.1) and `solid`. It is read by the script, not included by Fortran. Facts of the
+    trajectory, such as the frame spacing, are not settings. Relative paths resolve against the folder
+    of the file.
+  - `lammps_adapter/run_lammps_2pt.py`: reads the file and refuses unknown, repeated or missing settings
+    with the line number. It builds the command lines of `lammps_vacf.py`, `build_fortran_handoff.py`
+    and `run_fortran_handoff.py` and runs them in order. It stops at the first failure and exits with
+    that step's status, or with the core run's verdict. An omitted optional setting is not passed, so
+    the script that owns it keeps its default. Once the first step has succeeded, it writes a copy of
+    the settings and a record with the command line of each step it starts into the cache folder.
+  - Before the first step it refuses what a later step would refuse only after it: existing or identical
+    cache and build folders, a numeric `dampfactor` in plateau mode, and malformed `dampfactor`, `solid`
+    or `timeout_seconds` values.
+  - `lammps_adapter/test_run_lammps_2pt.py`: tests of the parsing and the command lines, and two
+    end-to-end runs that compare every output byte with the three commands run by hand.
 - **2026-11-10: LAMMPS front end, and a clear flag when the tail match fails.** The entropy can now be
   computed from LAMMPS runs, not only from VASP `XDATCAR` files. The original program gets velocities
   by interpolating positions. The front end instead uses the velocities that LAMMPS writes directly,
@@ -249,3 +269,15 @@ and mapping the header back; entropy rows identical (`.../VACF_audit_review_2026
 tests: 31/31 (30 existing + 1 for the receipt status). Anchors used by `run_cases.patch_caller` / `patch_broydn` / `patch_driver` /
 `scan_core.patch_species` are unchanged.
 
+### `run_lammps_2pt.py` and `P1_MLMD` (2026-12-07)
+
+No core source and none of the three scripts changed. Tests were run from `lammps_adapter/` with
+`python -B`, Python 3.11 with NumPy 2.4, and GNU Fortran 8.5.0.
+
+- Before the change: `test_lammps_vacf.py` 12/12, `test_build_fortran_handoff.py` 4/4,
+  `test_run_fortran_handoff.py` 5/5, `test_core_reference_fluids.py` 10/10.
+- After the change: the same 31/31, and `test_run_lammps_2pt.py` 11/11.
+- The two end-to-end runs use a synthetic dump of two elements (6 atoms, 400 frames, real units).
+  Fluid route: the tail match has no root and the stock core stops at the legacy pause, exit status 2
+  both ways. Solid branch: accepted, exit status 0 both ways. In both, every file the three steps write,
+  the compiled core included, is byte-identical between the script and the three commands run by hand.

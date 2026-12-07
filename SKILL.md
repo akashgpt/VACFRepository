@@ -27,6 +27,8 @@ Read this file first, then the document that matches your task (see "Where to lo
   - `lammps_vacf.py`: reads LAMMPS dumps and writes the VACF handoff.
   - `build_fortran_handoff.py`: builds the Fortran core for one handoff.
   - `run_fortran_handoff.py`: runs that build and checks its output.
+  - `run_lammps_2pt.py`: runs the three steps from one settings file.
+  - `P1_MLMD`: template of that settings file (one `name = value` line per setting).
   - `test_*.py`, `tests/lj_eos_jzg.py`, `tests/fixtures/`: tests and their stored inputs.
   - `create_gaussian_handoff_fixture.py`: makes synthetic handoffs for smoke tests.
 - Documents:
@@ -51,7 +53,15 @@ it accepts and refuses are listed in the README section "LAMMPS simulations (ALC
 `metal` or `real` units, a custom dump with `id type vx vy vz`, a fixed set of atoms, a regular frame
 interval, and a fixed, fully periodic box. A changing box (NPT) is refused.
 
-Minimal sequence, run from `lammps_adapter/` (placeholders in angle brackets):
+One command from a settings file, run from the run folder (placeholders in angle brackets):
+
+```bash
+cp <repository>/lammps_adapter/P1_MLMD .
+python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD
+```
+
+Fill in the required settings in the copy before you run it. The same run as three commands, run from
+`lammps_adapter/`:
 
 ```bash
 python -B lammps_vacf.py --dump <block1.dump.gz> <block2.dump.gz> --data <conf.lmp> \
@@ -67,11 +77,13 @@ python -B run_fortran_handoff.py --build-dir <build>
 - Step 2 copies the needed Fortran sources and three regions of `main.f` into `<build>`, writes `P1` and
   `main_handoff.f`, compiles `main_handoff`, and writes `compile.log` and `dependency_report.json`.
 - Step 3 writes `vacfout`, `vdos.txt`, `vgas.txt`, `damp.txt`, `fort.*` and `run_report.json`.
+- Once step 1 has succeeded, the one-command run also writes `P1_MLMD` and `run_lammps_2pt_commands.txt`
+  (the command line of each step it starts) into `<cache>`.
 - `P1` on this route: the build overwrites `potim` (with the frame spacing of the handoff),
-  `dampfactor` (from `--damping-fs`), `ntypmxp` and `nstepsp`. `solid` and `LTHz` act as written.
-  `ratio`, `mint`, `nintmax` and `natomsp` are not used.
-- All options and their defaults: README section above and the guide, "Minimal package commands" and
-  "VACF cutoff and damping".
+  `dampfactor` (from `--damping-fs`), `ntypmxp` and `nstepsp`. It sets `solid` when asked, otherwise
+  `solid` acts as written, like `LTHz`. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
+- All settings and their defaults: the comments in `P1_MLMD`, the README section above, and the guide,
+  "Minimal package commands" and "VACF cutoff and damping".
 
 ## How to judge a run
 
@@ -111,6 +123,8 @@ From `lammps_adapter/`, run each file with `python -B <file>` (each calls `unitt
 - `test_lammps_vacf.py`: the front end (VACF estimator, units, cells, dump seams, failures, cutoffs).
 - `test_build_fortran_handoff.py`: the builder's per-species cutoff and damping handling.
 - `test_run_fortran_handoff.py`: the runner's output checks.
+- `test_run_lammps_2pt.py`: the settings file, the command lines built from it, and byte identity with
+  the three commands run by hand.
 - `test_core_reference_fluids.py`: the core on stored handoffs in `tests/fixtures/` (regression totals,
   Lennard-Jones argon against the equation of state in `tests/lj_eos_jzg.py`, MgSiO3 against Gilmore and
   Stixrude 2026, sum rule, ideal-gas term). Expected numbers and provenance: `tests/fixtures/REFERENCE_FLUIDS.md`.
@@ -140,8 +154,8 @@ without `gfortran`. The original program has its own check: rebuild and compare 
   (`SOURCES` in `build_fortran_handoff.py`). Editing an anchor or adding a routine those regions call
   needs a matching change there. `test_core_reference_fluids.py` expects exactly three legacy pauses in
   `broydn.f` (see `REFERENCE_FLUIDS.md`).
-- The command-line interface of the three scripts is used by existing wrappers and tests. Extend it, do
-  not break it.
+- The command-line interface of the three scripts is used by existing wrappers, by `run_lammps_2pt.py`
+  and by tests. Extend it, do not break it.
 
 ## Where to look
 

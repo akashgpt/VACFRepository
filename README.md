@@ -47,17 +47,21 @@ From LAMMPS dump files the front end (`lammps_vacf.py`) computes:
 
 The Fortran core then computes, as in the original program, the self-diffusion coefficients, the VDOS and its moments, the gas fractions and gas-like VDOS, and the entropy.
 
-Parameters controlling the calculation are command-line options (default in brackets):
+Parameters controlling the calculation are located in file `lammps_adapter/P1_MLMD`. Copy it into the run folder, set the values there, and run one command: `python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD`. The settings are (default in brackets):
 
-- `--units` (`metal` or `real`, must match the dump) and `--timestep-fs` (MD time step in fs. The frame spacing is this times the dump interval.)
-- `--type-elements` (type-to-element map such as `1=H,2=N`, if the data file has no labels)
-- `--start-frame` (first frame used, to skip equilibration [0])
-- `--max-lag-fs` (VACF cutoff, the longest lag kept [500 fs])
-- `--cutoff-mode` (`fixed`: one cutoff for all species [default]. `plateau`: per species, where the running integral of its VACF settles, to within `--plateau-tolerance` [0.01] over `--plateau-hold-fs` [500 fs]. `--max-lag-fs` is then only the cap [1/6 of the selected window].)
-- `--block-frames` (time origins are paired only within blocks of this many frames [the whole window])
-- `--damping-fs` of `build_fortran_handoff.py` (the VACF is multiplied by 0.1 at this time [500 fs, or each species' own cutoff in plateau mode]. `cutoff` sets it to the cutoff. Not allowed in plateau mode.) and `--compiler` [gfortran]
+- `dump`, `data`, `output`, `build` (dump files, data file, new cache folder, new build folder. Relative paths resolve against the folder of `P1_MLMD`.)
+- `units` (`metal` or `real`, must match the dump) and `timestep_fs` (MD time step in fs. The frame spacing is this times the dump interval.)
+- `type_elements` (type-to-element map such as `1=H,2=N`, if the data file has no labels)
+- `start_frame` (first frame used, to skip equilibration [0])
+- `max_lag_fs` (VACF cutoff, the longest lag kept [500 fs])
+- `cutoff_mode` (`fixed`: one cutoff for all species [default]. `plateau`: per species, where the running integral of its VACF settles, to within `plateau_tolerance` [0.01] over `plateau_hold_fs` [500 fs]. `max_lag_fs` is then only the cap [1/6 of the selected window].)
+- `block_frames` (time origins are paired only within blocks of this many frames [the whole window])
+- `dampfactor` (the VACF is multiplied by 0.1 at this time in fs [500, or each species' own cutoff in plateau mode]. `cutoff` sets it to the cutoff. A number is not allowed in plateau mode.), `solid` [.FALSE.] and `compiler` [gfortran]
+- `timeout_seconds` (time limit of the core run [120 s])
 
-On this route the build script overwrites `potim` (with the frame spacing), `dampfactor` (with the damping above), `ntypmxp` and `nstepsp` in `P1`. `solid` and `LTHz` act as written. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
+The three scripts and their command-line options remain, one per step (see the guide).
+
+On this route `P1` is not edited. The build copies it and overwrites `potim` (with the frame spacing), `dampfactor`, `ntypmxp` and `nstepsp`. It sets `solid` to `.TRUE.` when `P1_MLMD` asks for it, otherwise `solid` acts as written in `P1`, like `LTHz`. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
 
 Usage: [`lammps_adapter/README.md`](lammps_adapter/README.md).
 
@@ -70,6 +74,7 @@ This `ALCHEMY` branch is Lars Stixrude's code from his `master` at commit `21905
 the title and citation lines at the top and the section "LAMMPS simulations (ALCHEMY branch)",
 everything above this section is the original README.
 
+- **2026-12-07:** settings file `P1_MLMD` and one command (`run_lammps_2pt.py`) for the LAMMPS route.
 - **2026-11-10:** LAMMPS front end (`lammps_adapter/`), and a per-species flag when the
   memory-function tail match finds no root.
 - **2026-10-25:** solver fixes in the Fortran core.

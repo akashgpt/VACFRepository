@@ -176,6 +176,25 @@ after a run.  A failed artifact is evidence, not an entropy value.  The
 `--solid` build option exists only for an upstream solid-branch smoke test and
 must never be used for NH3, H2, or NH3-H2 fluid analysis.
 
+### One command from a settings file (P1_MLMD)
+
+`P1_MLMD` in this folder holds the settings of one run as `name = value`
+lines.  Its comments explain each setting and give its default.  Copy it into
+the run folder, fill in the required settings, and run:
+
+```bash
+python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD
+```
+
+`run_lammps_2pt.py` runs the three commands above in order, with the options
+the settings name.  An omitted setting is not passed, so each script keeps its
+default.  The script stops at the first failure and exits with the status of
+that step, or with the verdict of `run_fortran_handoff.py`.  Once the first
+step has succeeded, it writes a copy of `P1_MLMD` into the cache folder, and
+`run_lammps_2pt_commands.txt` there with the command line of each step it
+starts.  `test_run_lammps_2pt.py` checks that its outputs are
+byte-identical to the three commands run by hand.
+
 ## VACF cutoff and damping: fixed (default) or plateau
 
 Conceptually: the cutoff is the longest VACF lag kept before the cosine transform, and the damping is a Gaussian taper

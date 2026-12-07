@@ -1,0 +1,53 @@
+C P1_MLMD: the settings of one run of the LAMMPS route, read by run_lammps_2pt.py.
+C This is a settings file read by that script, not a Fortran include. P1 is the input of the original
+C (VASP XDATCAR) route only.
+C Copy this file into the run folder, edit it there, and run:
+C     python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD
+C Format: one "name = value" per line. Lines that start with "C " are comments. An unknown name is an
+C error. Relative paths resolve against the folder that holds this file. A setting left commented out
+C takes the default of the scripts, shown in brackets.
+C
+C Required settings
+C     LAMMPS dump file(s) in time order, separated by spaces (.gz allowed). Custom dump with id type vx vy vz.
+dump =
+C     LAMMPS data file with the Masses section
+data =
+C     New folder for the VACF cache and the handoff (must not exist yet)
+output =
+C     New folder for the Fortran build and the entropy output (must not exist yet)
+build =
+C     LAMMPS units of the dump: metal or real
+units =
+C     MD integration time step in fs (not the dump interval)
+timestep_fs =
+C
+C Optional settings
+C     Type-to-element map such as 1=H,2=N, if the data file has no labels [labels from the data file]
+C type_elements = 1=H,2=N
+C     First frame used, to skip equilibration [0]
+C start_frame = 0
+C     VACF cutoff in fs, the longest lag kept [500 in fixed mode]. In plateau mode only the cap
+C     [1/6 of the selected window].
+C max_lag_fs = 500
+C     fixed: one cutoff for all species. plateau: per species, where the running integral of its VACF
+C     settles [fixed]
+C cutoff_mode = fixed
+C     plateau mode: allowed relative drift of the running integral [0.01]
+C plateau_tolerance = 0.01
+C     plateau mode: time in fs over which it must stay within the tolerance [500]
+C plateau_hold_fs = 500
+C     Time origins are paired only within blocks of this many frames. Must exceed the cutoff in frames
+C     [the whole window]
+C block_frames = 50000
+C     Time scale for damping of the VACF in fs: VACF will be multiplied by 0.1 at time = dampfactor.
+C     cutoff sets it to the cutoff. A number is not allowed in plateau mode [500, or each species' own
+C     cutoff in plateau mode]
+C dampfactor = 500
+C     When solid = .TRUE., the gas fraction(s) is(are) set exactly to zero. Smoke test of the solid
+C     branch only, never a fluid result. .FALSE. or no setting leaves solid as written in P1
+C     [.FALSE. in P1]
+C solid = .FALSE.
+C     Fortran compiler [gfortran]
+C compiler = gfortran
+C     Time limit of the core run in seconds [120]
+C timeout_seconds = 120
