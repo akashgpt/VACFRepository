@@ -29,19 +29,49 @@ nintmax (maximum number of time steps to include in the integration over the vel
 dampfactor (controls the gaussian damping of the velocity auto-correlation function)
 solid (logical.  true assumes fgas = 0.)
 
+## LAMMPS simulations (ALCHEMY branch)
+
+This branch adds a front end for molecular dynamics with machine-learning potentials in LAMMPS, where
+the velocities are written directly. It accepts LAMMPS runs in `metal` or `real` units with a custom dump
+holding `id type vx vy vz`, a fixed set of atoms, a regular frame interval, and a fixed, fully periodic
+orthogonal or restricted-triclinic box. A changing box (NPT) is refused. Masses come from the `Masses`
+section of the data file, and each type must map to an element. Species are elements: the VACF is
+atomic, so molecular rotation and vibration are not separated. Rigid or SHAKE constraints are not
+supported.
+
+From LAMMPS dump files the front end (`lammps_vacf.py`) computes:
+
+1) The velocity auto-correlation function of each element, over all atoms and time origins, after removing the center-of-mass velocity.
+
+2) The temperature of the selected window.
+
+The Fortran core then computes, as in the original program, the self-diffusion coefficients, the VDOS and its moments, the gas fractions and gas-like VDOS, and the entropy.
+
+Parameters controlling the calculation are command-line options (default in brackets):
+
+- `--units` (`metal` or `real`, must match the dump) and `--timestep-fs` (MD time step in fs. The frame spacing is this times the dump interval.)
+- `--type-elements` (type-to-element map such as `1=H,2=N`, if the data file has no labels)
+- `--start-frame` (first frame used, to skip equilibration [0])
+- `--max-lag-fs` (VACF cutoff, the longest lag kept [500 fs])
+- `--cutoff-mode` (`fixed`: one cutoff for all species [default]. `plateau`: per species, where the running integral of its VACF settles, to within `--plateau-tolerance` [0.01] over `--plateau-hold-fs` [500 fs]. `--max-lag-fs` is then only the cap [1/6 of the selected window].)
+- `--block-frames` (time origins are paired only within blocks of this many frames [the whole window])
+- `--damping-fs` of `build_fortran_handoff.py` (the VACF is multiplied by 0.1 at this time [500 fs, or each species' own cutoff in plateau mode]. `cutoff` sets it to the cutoff. Not allowed in plateau mode.) and `--compiler` [gfortran]
+
+On this route the build script overwrites `potim` (with the frame spacing), `dampfactor` (with the damping above), `ntypmxp` and `nstepsp` in `P1`. `solid` and `LTHz` act as written. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
+
+Usage: [`lammps_adapter/README.md`](lammps_adapter/README.md).
+
 ## Updates
 
 Author: Akash Gupta
 
 This `ALCHEMY` branch is Lars Stixrude's code from his `master` at commit `219055f`
 ([stixrude/VACFRepository](https://github.com/stixrude/VACFRepository)), plus our changes. Apart from
-the title and citation lines at the top, everything above this section is the original README.
+the title and citation lines at the top and the section "LAMMPS simulations (ALCHEMY branch)",
+everything above this section is the original README.
 
 - **2026-11-10:** LAMMPS front end (`lammps_adapter/`), and a per-species flag when the
   memory-function tail match finds no root.
 - **2026-10-25:** solver fixes in the Fortran core.
-
-The atomic VACF front end is validated, but fluid 2PT-MF entropy computed through it remains
-experimental.
 
 Details: [`CHANGES_2026.md`](CHANGES_2026.md)
