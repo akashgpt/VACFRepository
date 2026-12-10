@@ -2,7 +2,7 @@ VACF by L. Stixrude 2019. Modified by A. Gupta 2026.
 
 ---
 
-Citations.  If you use this branch of VACF, please cite the following papers:
+Citations. VACF is the code of Lars Stixrude with modifications in this version by Akash Gupta. If you use it, please cite:
 
 Wilson and Stixrude, Entropy, dynamics, and freezing of CaSiO3 liquid, Geochimica et Cosmochimica Acta, 302, 1-17, 2021.
 
