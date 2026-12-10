@@ -1,6 +1,6 @@
 # Changes in the `ALCHEMY` branch, 2026
 
-Author: Akash Gupta
+Modifications by Akash Gupta
 
 This is the `ALCHEMY` branch: Lars Stixrude's VACF code with fixes to the Fortran core and a LAMMPS
 front end. The original code is [stixrude/VACFRepository](https://github.com/stixrude/VACFRepository).

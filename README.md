@@ -6,7 +6,7 @@ Citations.  If you use this branch of VACF, please cite the following papers:
 
 Wilson and Stixrude, Entropy, dynamics, and freezing of CaSiO3 liquid, Geochimica et Cosmochimica Acta, 302, 1-17, 2021.
 
-Gupta and Deng, Helium-silicate miscibility in super-Earths and sub-Neptunes. arXiv.
+Gupta and Deng, Helium-silicate miscibility in super-Earths and sub-Neptunes, arXiv:2612.09506, 2026.
 
 ---
 
@@ -31,13 +31,8 @@ solid (logical.  true assumes fgas = 0.)
 
 ## LAMMPS simulations (ALCHEMY branch)
 
-This branch adds a front end for molecular dynamics with machine-learning potentials in LAMMPS, where
-the velocities are written directly. It accepts LAMMPS runs in `metal` or `real` units with a custom dump
-holding `id type vx vy vz`, a fixed set of atoms, a regular frame interval, and a fixed, fully periodic
-orthogonal or restricted-triclinic box. A changing box (NPT) is refused. Masses come from the `Masses`
-section of the data file, and each type must map to an element. Species are elements: the VACF is
-atomic, so molecular rotation and vibration are not separated. Rigid or SHAKE constraints are not
-supported.
+This branch adds a front end for molecular dynamics with machine-learning potentials in LAMMPS. It uses
+the velocities that LAMMPS writes, and it needs a fixed box (NPT runs are refused).
 
 From LAMMPS dump files the front end (`lammps_vacf.py`) computes:
 
@@ -47,27 +42,24 @@ From LAMMPS dump files the front end (`lammps_vacf.py`) computes:
 
 The Fortran core then computes, as in the original program, the self-diffusion coefficients, the VDOS and its moments, the gas fractions and gas-like VDOS, and the entropy.
 
-Parameters controlling the calculation are located in file `lammps_adapter/P1_MLMD`. Copy it into the run folder, set the values there, and run one command: `python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD`. The settings are (default in brackets):
+Parameters controlling the calculation are located in file `lammps_adapter/P1_MLMD`, with their defaults in its comments. Copy it into the run folder, set the values there, and run `python -B <repository>/lammps_adapter/run_lammps_2pt.py P1_MLMD`. The settings are:
 
-- `dump`, `data`, `output`, `build` (dump files, data file, new cache folder, new build folder. Relative paths resolve against the folder of `P1_MLMD`.)
-- `units` (`metal` or `real`, must match the dump) and `timestep_fs` (MD time step in fs. The frame spacing is this times the dump interval.)
-- `type_elements` (type-to-element map such as `1=H,2=N`, if the data file has no labels)
-- `start_frame` (first frame used, to skip equilibration [0])
-- `max_lag_fs` (VACF cutoff, the longest lag kept [500 fs])
-- `cutoff_mode` (`fixed`: one cutoff for all species [default]. `plateau`: per species, where the running integral of its VACF settles, to within `plateau_tolerance` [0.01] over `plateau_hold_fs` [500 fs]. `max_lag_fs` is then only the cap [1/6 of the selected window].)
-- `block_frames` (time origins are paired only within blocks of this many frames [the whole window])
-- `dampfactor` (the VACF is multiplied by 0.1 at this time in fs [500, or each species' own cutoff in plateau mode]. `cutoff` sets it to the cutoff. A number is not allowed in plateau mode.), `solid` [.FALSE.] and `compiler` [gfortran]
-- `timeout_seconds` (time limit of the core run [120 s])
+- `dump`, `data` (dump files with `id type vx vy vz`, data file with the masses)
+- `output`, `build` (new cache folder, new build folder)
+- `units`, `timestep_fs` (`metal` or `real`, MD time step in fs)
+- `type_elements` (type-to-element map)
+- `start_frame` (first frame used)
+- `max_lag_fs`, `cutoff_mode`, `plateau_tolerance`, `plateau_hold_fs` (VACF cutoff, one for all species or one per species)
+- `block_frames` (time origins are paired only within blocks of this many frames)
+- `dampfactor` (controls the gaussian damping of the velocity auto-correlation function)
+- `solid` (`.TRUE.` sets the gas fraction to zero, a smoke test only)
+- `compiler`, `timeout_seconds` (Fortran compiler, time limit of the core run)
 
-The three scripts and their command-line options remain, one per step (see the guide).
-
-On this route `P1` is not edited. The build copies it and overwrites `potim` (with the frame spacing), `dampfactor`, `ntypmxp` and `nstepsp`. It sets `solid` to `.TRUE.` when `P1_MLMD` asks for it, otherwise `solid` acts as written in `P1`, like `LTHz`. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
-
-Usage: [`lammps_adapter/README.md`](lammps_adapter/README.md).
+On this route `P1` is not edited. The three scripts and their command-line options remain, one per step (see the guide, [`lammps_adapter/README.md`](lammps_adapter/README.md)).
 
 ## Updates
 
-Author: Akash Gupta
+Modifications by Akash Gupta
 
 This `ALCHEMY` branch is Lars Stixrude's code from his `master` at commit `219055f`
 ([stixrude/VACFRepository](https://github.com/stixrude/VACFRepository)), plus our changes. Apart from

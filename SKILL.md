@@ -8,7 +8,8 @@ description: Use when working with this VACF / 2PT-MF entropy repository (ALCHEM
 This repository is Lars Stixrude's VACF code. It computes the velocity autocorrelation function (VACF),
 the vibrational density of states (VDOS) and the 2PT-MF entropy of a fluid or solid. This branch starts
 from his `master` at commit `219055f` and adds fixes to the Fortran core and a LAMMPS front end. The only
-branch is `ALCHEMY`. Cite the papers listed at the top of `README.md`.
+branch is `ALCHEMY`. The code is Lars Stixrude's, so cite Wilson and Stixrude 2021, and for the
+modifications of this branch also cite Gupta and Deng 2026 (see `README.md`).
 
 Read this file first, then the document that matches your task (see "Where to look").
 
