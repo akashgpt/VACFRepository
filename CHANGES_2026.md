@@ -105,7 +105,7 @@ was left untouched. Those commits are now part of the `ALCHEMY` branch.
 Test records named below by folder or file name only (for example `VACF_bfind4_roots_20261025/RESULTS.md`) are kept by the
 authors outside this repository.
 
-Purpose (PI, 2026-10-25): carry the neutral fixes of the modified H2O-H2 copy over to the LAMMPS-adapter workflow as separate,
+Purpose (2026-10-25): carry the neutral fixes of the modified H2O-H2 copy over to the LAMMPS-adapter workflow as separate,
 documented changes, and check that the NH3-H2 pilot results do not change except where the solver previously failed.
 
 ### Commits
@@ -120,7 +120,7 @@ documented changes, and check that the NH3-H2 pilot results do not change except
 Deliberately NOT ported from the modified H2O-H2 copy: the `bcalc.f` change that dropped the `2 +` of Desjarlais (2013) Eq. 20
 (a bug), the debug prints and `test123` file, the makefile debug flags, the `readxdatcar.f` line split, the `flush (12)` removal, and the
 reformatting of `taumem` (the same expression). The `broydn.f` `MAXITS` 500 -> 100000 change was ported as a separate commit, tested,
-and DROPPED (PI, 2026-10-25): see "MAXITS" below.
+and DROPPED (2026-10-25): see "MAXITS" below.
 
 ### What reaches the LAMMPS adapter
 
@@ -165,7 +165,7 @@ Upstream stops at `pause 'MAXITS exceeded in broydn'`; callers ignore `check`. O
 the high-frequency tail fits of NH3-N and mixture-N (10 of 75 calls); all 10 reach 100000 and pause again with an unchanged residual (B drifts
 linearly, ~100 per iteration, to ~1e7), and the 5 H2 tail fits stop on a singular Jacobian at iteration 1. The pilot's four-moment route never exceeds
 201 iterations, so it is unaffected. The larger cap costs ~0.4 s per run. It is harmless here but is not a convergence fix, and since no
-caller reads `check` a longer run could end on a spurious root that nothing flags. The PI dropped it (2026-10-25); the measurements above
+caller reads `check` a longer run could end on a spurious root that nothing flags. It was dropped (2026-10-25). The measurements above
 were made with it in place (commit 8248018, since removed from the branch).
 
 ### Stale-residual exit in `broydn.f` (measured 2026-10-25, NOT fixed)
@@ -236,7 +236,7 @@ Broyden's own `BROYDN_EXIT MAXITS` tag in those flows. The four-moment route ski
 Verification (`VACF_tailmatch_warning_20261110/`, `RESULTS.md`), system gfortran 8.5.0 (the compiler of the
 production binaries) with the makefile flags:
 - original main program on `BENCHMARK/XDATCAR`: all 17 output files byte-identical before and after;
-- adapter unit tests 20/20, and the reference-fluid test `test_core_reference_fluids.py` (10/10, the reference-fluid lane's file,
+- adapter unit tests 20/20, and the reference-fluid test `test_core_reference_fluids.py` (10/10,
   run on staged copies), pass before and after;
 - instrumented tail route (`scan_core.py`, as in production) on the pure-He leaves (23 handoffs) and on pure MgSiO3 at 8000 K /
   1 GPa (8 handoffs). Every output file is byte-identical to the production outputs, except `run.stdout`, which differs only by

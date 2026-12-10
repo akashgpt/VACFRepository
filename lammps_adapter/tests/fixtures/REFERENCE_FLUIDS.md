@@ -2,7 +2,7 @@
 
 Each file is a thinned `VACF_HANDOFF_V1` handoff (normalized velocity autocorrelation of every species + N, T, V, masses, raw zero-lag
 amplitudes), gzip-compressed with a fixed header (the bytes are guarded by git and by the regression test, no hash list is kept). Thinning = every `stride`-th lag, 9 significant digits (`make_reference_fluid_fixtures.py`
-in this folder regenerates them byte-for-byte from the source handoffs below, whose paths are on the Stellar scratch of the lab).
+in this folder regenerates them byte-for-byte from the source handoffs below).
 The tests record the core's entropy of the THINNED file, so thinning never enters the expected numbers; the last column shows the shift it caused.
 
 | fixture | bytes | source (full-resolution handoff) | stride -> spacing, lags | T (K), V (A^3), N |
@@ -14,7 +14,7 @@ The tests record the core's entropy of the THINNED file, so thinning never enter
 
 Origin of the LJ handoffs: argon-mapped LJ fluid (eps = 0.238 kcal/mol, sigma = 3.405 A, m = 39.948 g/mol), 2048 atoms, LAMMPS NVT, truncation 4 sigma,
 800 ps, velocities every 8 fs (report `VACF_LJ_code_check_20261110/README.md`); the cutoff of each fixture is the cutoff of record of that report.
-Origin of the MgSiO3 handoff: pure MgSiO3, 6860 atoms, i21 MLP, NVT 50 ps at 4000 K, V = 12.63 A^3/atom (Gilmore & Stixrude 2026 state), 1 ps cutoff = the PI-rule record
+Origin of the MgSiO3 handoff: pure MgSiO3, 6860 atoms, i21 MLP, NVT 50 ps at 4000 K, V = 12.63 A^3/atom (Gilmore & Stixrude 2026 state), 1 ps cutoff = the cutoff of record
 of `helpful_scripts/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`.
 
 ## Expected numbers (k_B/atom; core `vacfout` "Entropy (Nk)" row, gfortran, core makefile flags)

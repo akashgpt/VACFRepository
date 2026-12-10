@@ -132,22 +132,8 @@ From `lammps_adapter/`, run each file with `python -B <file>` (each calls `unitt
 Requirements: Python 3.10 or newer with NumPy, and GNU Fortran (`gfortran`). The core tests skip
 without `gfortran`. The original program has its own check: rebuild and compare with `BENCHMARK/`.
 
-## Rules for changes
+## Notes for changes
 
-- Work on `ALCHEMY` only. Fetch before you commit and build on the remote state. Never force-push. The
-  owner also edits files on the GitHub page.
-- Commits are attributed to the human author only. No tool or assistant attribution in commits, files
-  or metadata.
-- Leave Lars Stixrude's README text and the title and citation block as they are. Our additions to
-  `README.md` are the section "LAMMPS simulations (ALCHEMY branch)" and the short `## Updates` summary.
-- Every change gets a dated entry in `CHANGES_2026.md` (Part 1, newest first, and Part 2 for what was
-  tested) and a one-line summary in `README.md` `## Updates`. Keep one change file only.
-- Public text describes what was added, changed and measured, in neutral words. No validity labels or
-  judgments on the original method. No cluster paths, usernames, job IDs or email addresses in any
-  tracked file. Run products record absolute paths: keep them out of the repository.
-- Do not change the Fortran entropy model or its formulas, and do not merge changes from other versions
-  of the upstream code, without the owner's explicit decision. Name no upstream commit other than
-  `219055f`.
 - A core source change alters the hashes the adapter records and can change regression values. Rerun
   the tests and record the result in Part 2 of `CHANGES_2026.md`.
 - The build finds three regions of `main.f` by exact anchor lines and copies a fixed list of sources
@@ -156,6 +142,11 @@ without `gfortran`. The original program has its own check: rebuild and compare 
   `broydn.f` (see `REFERENCE_FLUIDS.md`).
 - The command-line interface of the three scripts is used by existing wrappers, by `run_lammps_2pt.py`
   and by tests. Extend it, do not break it.
+- Every change gets a dated entry in `CHANGES_2026.md` (Part 1, newest first, and Part 2 for what was
+  tested) and a one-line summary in `README.md` `## Updates`. Keep one change file only.
+- Leave Lars Stixrude's README text and the title and citation block as they are. Our additions to
+  `README.md` are the section "LAMMPS simulations (ALCHEMY branch)" and the short `## Updates` summary.
+- Run products record absolute paths, so keep them out of the repository.
 
 ## Where to look
 

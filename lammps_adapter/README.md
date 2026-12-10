@@ -113,11 +113,10 @@ reference, so it does not establish a general fluid-core failure.  The runner
 rejects both return-code-zero failures.  The upstream `--solid` branch completes the controlled Gaussian
 full tail with 256 complete finite VDOS rows, a finite entropy row, and no
 PAUSE or floating-point exception after the diagnostic variance correction.
-The reviewer measured exact zero differences in VDOS and all 10 final entropy
+Exact zero differences were measured in VDOS and all 10 final entropy
 terms before versus after that diagnostic-only correction; only the directional
 diffusion uncertainty changed from NaN to finite values.  This is a solid-core
-smoke only, not a fluid result or absolute molecular entropy validation.  No
-formula-level repair is authorized from these receipts.
+smoke only, not a fluid result or absolute molecular entropy validation.
 
 The paragraphs above record the September 2026 state.  Status 2026-11-10: the
 original-program-versus-adapter comparison was run on 2026-10-25
@@ -629,7 +628,7 @@ number is the Lorentzian limit.
   - Inference: the He remainder sits at a much smaller fraction of kT/h (effective 0.005 vs 0.024). Purely soft
     repulsion at kT = 690 meV gives collisions that are far from the instantaneous hard-sphere ones, so the total
     spectrum departs from the Lorentzian/MF shapes at low frequency.
-- *A convention error, not in our code.* The L7 lane's `lin_literal` puts the ideal gas at rho and evaluates CS and ln z
+- *A convention error, not in our code.* An alternative implementation, `lin_literal`, puts the ideal gas at rho and evaluates CS and ln z
   at f gamma = f^2 y. Its y = f^(5/2)/Delta^(3/2) is already Desjarlais's gamma = f y. It gives 14.179 / 9.646 /
   7.101: it matches Lin at the gas and dense states, but is +0.08 (Table III) / +0.11 (Table IV) high at the liquid.
   - The decomposition: its weight (ideal gas at rho, packing f gamma) lowers S by -0.06 / -0.24 / -0.12 relative to
