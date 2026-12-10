@@ -66,6 +66,8 @@ This `ALCHEMY` branch is Lars Stixrude's code from his `master` at commit `21905
 the title and citation lines at the top and the section "LAMMPS simulations (ALCHEMY branch)",
 everything above this section is the original README.
 
+- **2026-12-10:** a run whose gfortran floating-point note names only underflow or denormal flags is
+  now accepted. The stop line names the failed checks.
 - **2026-12-07:** settings file `P1_MLMD` and one command (`run_lammps_2pt.py`) for the LAMMPS route.
 - **2026-11-10:** LAMMPS front end (`lammps_adapter/`), and a per-species flag when the
   memory-function tail match finds no root.

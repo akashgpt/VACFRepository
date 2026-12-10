@@ -8,6 +8,26 @@ This branch starts from its `master` at commit `219055f` ("scaling", 2024-07-11)
 that one is ours. Changes are listed newest first. The second part of this file,
 [Test record of the core fixes](#test-record-of-the-core-fixes), records what was tested for every core fix.
 
+- **2026-12-10: an underflow note no longer fails a run.** At the end of a run the gfortran runtime prints
+  a note that names the floating-point flags it raised. An underflow or denormal flag means some result
+  fell below about 2.2e-308, the smallest normal double. In the runs examined these were spectrum tails,
+  too small to change a sum of normal-sized terms. The runner used to refuse every run with any such
+  note, and then printed "no complete finite entropy artifact", which is wrong when the output is
+  complete and finite. Now `lammps_adapter/run_fortran_handoff.py` reads the
+  flag names and sorts them into hard and soft:
+  - `IEEE_UNDERFLOW_FLAG` and `IEEE_DENORMAL` are soft. Every other flag is hard. The soft list is one
+    constant, `SOFT_FLAGS`. A note whose flag names cannot be read counts as hard.
+  - `accepted` is true when all hard checks pass: return code 0, no timeout, complete finite VDOS table,
+    complete finite gas VDOS table (fluid runs), finite entropy row, no legacy `PAUSE`, no hard flag.
+  - `run_report.json` gains `floating_point_flags` (the names in the note), `failed_checks` (the hard
+    checks that failed, empty when accepted) and `soft_notes` (one entry per soft flag seen).
+    `floating_point_exception_seen` keeps its meaning: true for any note.
+  - A run that is not accepted stops with exit status 2 and a line that names the failed checks, for
+    example "Stopped: not accepted. Failed checks: hard floating-point flag (IEEE_INVALID_FLAG).
+    Inspect run_report.json." An accepted run with a soft flag exits with status 0 and prints one line
+    per flag, for example "Note (soft check, run accepted): IEEE_UNDERFLOW_FLAG was raised."
+  - The core, the other scripts and the settings are unchanged. Only a run whose note names soft flags
+    alone gives a different verdict: accepted now, refused before.
 - **2026-12-10: shorter documents.** The README section on LAMMPS lists the settings without their
   defaults, which are in the comments of `P1_MLMD`. `SKILL.md`, this file and the guide drop text that
   is stated elsewhere or out of date, and local paths. `lammps_adapter/tests/fixtures/make_reference_fluid_fixtures.py`
@@ -55,10 +75,10 @@ that one is ours. Changes are listed newest first. The second part of this file,
        gives the tail-match status of every species.
   - No Numerical Recipes routine, VDOS moment or entropy equation is replaced, so the 2PT model is the
     original one plus the core fixes listed here. Given the same VACF, the original program and the
-    adapter driver write bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127` and the
-    same per-element entropies. Tests cover the front end, the build, the runner, and the core on
-    reference fluids (Lennard-Jones argon against an exact equation of state, MgSiO3 against Gilmore
-    and Stixrude 2026). Usage and the full record are in
+    adapter driver write bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127`, so the
+    per-element entropies rebuilt from them are the same. Tests cover the front end, the build, the
+    runner, and the core on reference fluids (Lennard-Jones argon against an exact equation of state,
+    MgSiO3 against Gilmore and Stixrude 2026). Usage and the full record are in
     [`lammps_adapter/README.md`](lammps_adapter/README.md).
   - Core output (`broydn.f`, `bfindm.f`, `main.f`). A `TAILMATCH` line per species gives Bg, the
     residual recomputed at the returned Bg, and a MAXITS flag. When Broyden reaches MAXITS (no root), a
@@ -289,3 +309,32 @@ No core source and none of the three scripts changed. Tests were run from `lammp
 
 No core source and none of the three step scripts changed. The five test files pass from `lammps_adapter/` with `python -B` (42 tests, Python 3.11 with NumPy 2.4, GNU Fortran 8.5.0).
 `tests/fixtures/make_reference_fluid_fixtures.py --source-root <root>` regenerates the four fixtures byte-identical to the tracked ones.
+
+### Floating-point flags in the acceptance rule (2026-12-10)
+
+Only `lammps_adapter/run_fortran_handoff.py` and its test file changed. No core source and none of the other scripts changed.
+Tests were run from `lammps_adapter/` with `python -B` (Python 3.11 with NumPy 2.4, GNU Fortran 8.5.0).
+
+- Before the change: `test_lammps_vacf.py` 12/12, `test_build_fortran_handoff.py` 4/4, `test_run_fortran_handoff.py` 5/5,
+  `test_run_lammps_2pt.py` 11/11, `test_core_reference_fluids.py` 10/10 (42 tests).
+- After the change: the same, with `test_run_fortran_handoff.py` 12/12 (49 tests). The 7 new tests were also run against the
+  previous runner and fail there. They cover: no note (accepted, no notes), an underflow and denormal note (accepted, exit
+  status 0, soft notes filled, `failed_checks` empty), the classification of each flag written out in the test, an invalid
+  flag beside a soft flag (not accepted, exit status 2, the stop line names the flag and not the soft one), a note without
+  readable names (hard), a nonfinite VDOS table (the stop line names it), and one test for each remaining hard check and for
+  the solid branch needing no gas VDOS table.
+- Real data, step 3 only: two earlier builds of the LAMMPS route were rebuilt from their stored `core_handoff.txt` with
+  `build_fortran_handoff.py --damping-fs 500` and run with the new runner (a build runs once, so each needs a fresh folder).
+  The MgSiO3 build (3 species) prints `Note: The following floating-point exceptions are signalling: IEEE_UNDERFLOW_FLAG
+  IEEE_DENORMAL`. It is now accepted with exit status 0, `floating_point_flags` is `["IEEE_DENORMAL", "IEEE_UNDERFLOW_FLAG"]`,
+  `failed_checks` is empty and two soft-check lines are printed. It was refused before. The pure-He build (8000 K, 10 GPa) prints
+  no note, is accepted with exit status 0, and its report has empty flags and notes.
+  In both, `vacfout`, `vdos.txt`, `vgas.txt`, `damp.txt` and `fort.124`, `fort.125`, `fort.127` are byte-identical to the
+  files of the existing builds. The entropy rows are therefore equal (total 11.15429 and 12.59607 k_B/atom). The recorded
+  source hashes in `dependency_report.json` are unchanged. Record: `VACF_acceptance_rule_check_20261210/`.
+- Benchmark note (2026-12-10): at the current head, `main.f` run on `BENCHMARK/XDATCAR` ends with no floating-point
+  note, because the INVALID events of the earlier builds (see "Verification (2026-10-25)") came from the old
+  four-moment fit, which the `bfind4` change of 2026-10-25 replaced. Record: `VACF_invalid_flag_trace_20261210/`.
+- Not tested: a real run whose note names a hard flag with otherwise complete output (the hard-flag path is covered by
+  mocked runs only), other gfortran versions (the note format was read from one runtime), and a note that names flags on
+  more than one line.

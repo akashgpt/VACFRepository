@@ -12,7 +12,14 @@ import argparse
 import json
 import math
 from pathlib import Path
+import re
 import subprocess
+
+# Flags of the gfortran end-of-run note that do not block acceptance. Underflow and denormal mark results below
+# about 2.2e-308 (spectrum tails in the runs examined), too small to change a sum of normal-sized terms.
+# Every other flag is hard.
+# This is the only place that classifies flags.
+SOFT_FLAGS = frozenset({"IEEE_UNDERFLOW_FLAG", "IEEE_DENORMAL"})
 
 
 def handoff_dimensions(path: Path) -> tuple[int, int]:
@@ -79,6 +86,54 @@ def text_output(value: str | bytes | None) -> str:
 	if isinstance(value, bytes):
 		return value.decode(errors="replace")
 	return value or ""
+
+
+def floating_point_flags(text: str) -> list[str]:
+	"""Read the flag names from the gfortran end-of-run floating-point note.
+
+	The runtime prints one line such as
+	``Note: The following floating-point exceptions are signalling: IEEE_UNDERFLOW_FLAG IEEE_DENORMAL``.
+
+	Args:
+		text: Captured core stdout and stderr.
+
+	Returns:
+		Sorted flag names of the note, without repeats. Empty when there is no note or it names no flag.
+	"""
+	names = set()
+	for line in text.splitlines():
+		start = line.lower().find("floating-point exceptions")
+		if start >= 0:
+			names.update(re.findall(r"IEEE_\w+", line[start:]))
+	return sorted(names)
+
+
+def failed_checks(report: dict) -> list[str]:
+	"""Name the hard acceptance checks that failed, in a fixed order.
+
+	A run is accepted exactly when this list is empty. Soft floating-point flags (``SOFT_FLAGS``) are not checks.
+
+	Args:
+		report: Receipt fields of one run, as built by ``run_core``.
+
+	Returns:
+		Short names of the failed hard checks, with the flag names after the floating-point check.
+	"""
+	hard_flags = [name for name in report["floating_point_flags"] if name not in SOFT_FLAGS]
+	if report["floating_point_exception_seen"] and not report["floating_point_flags"]:
+		hard_flags = ["unreadable note"]  # a note without flag names cannot be classified, so it blocks as before
+	checks = [
+		# a timed-out run has no return code, so it is not also counted as a return-code failure
+		("return code not 0", not report["timed_out"] and report["returncode"] != 0),
+		("timeout", report["timed_out"]),
+		("VDOS table incomplete or not finite", not report["finite_vdos"]),
+		# the solid branch writes no gas VDOS
+		("gas VDOS table incomplete or not finite", not report["solid_branch_smoke_only"] and not report["finite_gas_vdos"]),
+		("no finite entropy row", not report["finite_entropy"]),
+		("legacy PAUSE", report["legacy_pause_seen"]),
+		(f"hard floating-point flag ({', '.join(hard_flags)})", bool(hard_flags)),
+	]
+	return [name for name, failed in checks if failed]
 
 
 def finite_entropy_row(path: Path) -> bool:
@@ -179,6 +234,7 @@ def run_core(build_dir: Path, timeout_seconds: float = 120.) -> dict:
 		"timed_out": timed_out,
 		"legacy_pause_seen": "PAUSE" in stdout or "PAUSE" in stderr,
 		"floating_point_exception_seen": "floating-point exceptions" in (stdout + stderr).lower(),
+		"floating_point_flags": floating_point_flags(stdout + stderr),
 		"solid_branch_smoke_only": solid_branch,
 		"expected_vdos_rows": expected_rows,
 		"finite_vdos": finite_table_complete(build_dir / "vdos.txt", species + 1, expected_rows),
@@ -188,9 +244,10 @@ def run_core(build_dir: Path, timeout_seconds: float = 120.) -> dict:
 		"stdout": stdout,
 		"stderr": stderr,
 	}
-	report["accepted"] = bool(return_code == 0 and not timed_out and report["finite_vdos"]
-		and (solid_branch or report["finite_gas_vdos"]) and report["finite_entropy"]
-		and not report["legacy_pause_seen"] and not report["floating_point_exception_seen"])
+	report["failed_checks"] = failed_checks(report)
+	report["accepted"] = not report["failed_checks"]
+	# One entry per soft flag seen: reported whether or not the run is accepted, never blocking.
+	report["soft_notes"] = [f"{name} was raised." for name in report["floating_point_flags"] if name in SOFT_FLAGS]
 	# A Lorentzian-limit species makes the total a mixed-model value: name it next to the verdict, never hide it.
 	report["fallback_species"] = [name for name, item in report["tailmatch"].items() if item["status"] == "lorentzian_limit_fallback"]
 	(build_dir / "run_report.json").write_text(json.dumps(report, indent=2) + "\n")
@@ -212,7 +269,9 @@ def main() -> None:
 		print("WARNING: no tail-match root for " + ", ".join(report["fallback_species"])
 			+ "; the entropy is a Lorentzian-limit (Lin 2003) value for these species, not a memory-function value.")
 	if not report["accepted"]:
-		parser.exit(2, "Stopped: no complete finite entropy artifact; inspect run_report.json.\n")
+		parser.exit(2, "Stopped: not accepted. Failed checks: " + ", ".join(report["failed_checks"]) + ". Inspect run_report.json.\n")
+	for note in report["soft_notes"]:
+		print("Note (soft check, run accepted): " + note)
 
 
 if __name__ == "__main__":

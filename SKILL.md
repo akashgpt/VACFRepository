@@ -87,9 +87,17 @@ python -B run_fortran_handoff.py --build-dir <build>
 ## How to judge a run
 
 - Exit status alone is not success. A legacy `PAUSE` can return 0. `run_fortran_handoff.py` accepts a
-  run only with return code 0, no timeout, a complete finite `vdos.txt`, a finite `vgas.txt` (fluid
-  runs), a finite entropy row in `vacfout`, no `PAUSE` and no floating-point exception. Otherwise it
-  exits with status 2. Read `accepted` in `run_report.json`.
+  run when all hard checks pass: return code 0, no timeout, a complete finite `vdos.txt`, a finite
+  `vgas.txt` (fluid runs), a finite entropy row in `vacfout`, no `PAUSE` and no hard floating-point
+  flag. Otherwise it exits with status 2 and its stop line names the failed checks. Read `accepted` and
+  `failed_checks` in `run_report.json`.
+- Floating-point flags: at the end of a run the gfortran runtime prints a note that names the flags it
+  raised. `run_report.json` lists them in `floating_point_flags` (`floating_point_exception_seen` is true
+  for any note). `IEEE_UNDERFLOW_FLAG` and `IEEE_DENORMAL` are soft: they do not block acceptance,
+  because they mark results below about 2.2e-308 (in the runs examined, spectrum tails), too small to
+  change a sum of normal-sized terms. Every other flag is hard. A soft flag is listed in `soft_notes`
+  and printed as "Note (soft check, run accepted)". The soft list is the constant `SOFT_FLAGS` in
+  `run_fortran_handoff.py`.
 - Tail-match status per species: `run_report.json` fields `tailmatch` and `fallback_species`, and the
   core's stdout lines `TAILMATCH species ...` and `WARNING_TAILMATCH_NO_ROOT species ...`. A species
   with no root is scored in the Lorentzian (Lin) limit, a different gas model from the memory function.

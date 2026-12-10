@@ -90,10 +90,21 @@ or entropy equation is replaced.
 
 `run_fortran_handoff.py` closes stdin and validates artifacts rather than
 trusting the legacy program exit status: a legacy `PAUSE` can otherwise return
-zero.  A run needs return code zero, a complete finite VDOS table with the
-exact row count derived from the handoff lag count, the analogous gas VDOS
-table for fluid mode, a finite final entropy row, no `PAUSE`, and no reported
-floating-point exception.  This checks output completeness and arithmetic
+zero.  A run is accepted when all hard checks pass: return code zero, no
+timeout, a complete finite VDOS table with the exact row count derived from the
+handoff lag count, the analogous gas VDOS table for fluid mode, a finite final
+entropy row, no `PAUSE`, and no hard floating-point flag.  Otherwise the exit
+status is 2 and the stop line names the failed checks (receipt field
+`failed_checks`).  At the end of a run the gfortran runtime prints a note that
+names the floating-point flags it raised, and the receipt lists them in
+`floating_point_flags` (`floating_point_exception_seen` is true for any note).
+`IEEE_UNDERFLOW_FLAG` and `IEEE_DENORMAL` are soft flags: they do not block
+acceptance, because they mark results below about 2.2e-308 (in the runs
+examined, spectrum tails), too small to change a sum of normal-sized terms.
+Every other flag is hard.
+A soft flag is listed in `soft_notes` and printed as "Note (soft check, run
+accepted)".  The soft list is the constant `SOFT_FLAGS` in
+`run_fortran_handoff.py`.  This checks output completeness and arithmetic
 markers only; it is not a physical-validity test.  The receipt also records,
 per species, the status of the memory-function tail match (`tailmatch`:
 `memory_function` or `lorentzian_limit_fallback`, with the residual at the
@@ -120,8 +131,16 @@ The paragraphs above record the September 2026 state.  Status 2026-11-10: the
 original-program-versus-adapter comparison was run on 2026-10-25
 (`VACF_parity_lars_vs_lammps_20261025/stage12_run2/stage12.json`).
 Given the same VACF, the original main program and the adapter driver wrote
-bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127` and the same
-per-element entropies (largest difference 0).  From the same 4 ps LAMMPS run, the
+bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127` (largest
+difference 0), so the per-element entropies rebuilt from them are the same.  The
+core prints the entropy of the whole system only, but the entropy per atom of
+element j can be rebuilt as S_j = fg_j Wa_j + (1 - fg_j) sum_i zsol_j(f_i) Ws(f_i)
+df, with the total equal to sum_j x_j S_j + s_mix (x_j is the atom fraction and
+s_mix = -sum_j x_j ln x_j, zero in the solid branch).  Ws is column 3 and Wa_j is
+column 3+j of `fort.125`, zsol_j is column 1+j of `fort.127`, df is the step of
+their frequency column (cm^-1) converted to fs^-1, and fg_j is on the `gas
+fractions` line of `vacfout` (five decimals, which rebuild the total to about
+1e-5 k_B/atom).  From the same 4 ps LAMMPS run, the
 original's position-derived VACF and the adapter's direct-velocity VACF differ by
 at most 1.4e-3 (normalized).  Reference-fluid tests (Lennard-Jones against an exact
 equation of state; MgSiO3 against Gilmore & Stixrude 2026) are in
