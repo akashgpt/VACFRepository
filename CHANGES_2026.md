@@ -8,6 +8,12 @@ This branch starts from its `master` at commit `219055f` ("scaling", 2024-07-11)
 that one is ours. Changes are listed newest first. The second part of this file,
 [Test record of the core fixes](#test-record-of-the-core-fixes), records what was tested for every core fix.
 
+- **2026-12-10: shorter documents.** The README section on LAMMPS lists the settings without their
+  defaults, which are in the comments of `P1_MLMD`. `SKILL.md`, this file and the guide drop text that
+  is stated elsewhere or out of date, and local paths. `lammps_adapter/tests/fixtures/make_reference_fluid_fixtures.py`
+  now takes the folder of its source handoffs as `--source-root`. From the same source handoffs it
+  writes byte-identical fixtures. The core, the three scripts and the expected test numbers are
+  unchanged.
 - **2026-12-07: one settings file and one command for the LAMMPS route.** A LAMMPS run used to need three
   commands with many command-line options. Its settings can now sit in one file, `P1_MLMD`, in the style
   of `P1`, and one command runs the three steps. The three scripts and their options are unchanged, so
@@ -60,12 +66,8 @@ that one is ours. Changes are listed newest first. The second part of this file,
     comes first and, with standard input closed, still ends the run. The entropy-table header
     `fgasmean` is renamed `fgas_unwtd_mean`, because it is the unweighted mean over species. The
     comment on `smix` now matches the code.
-  - Helium record from the guide: for hot pure helium the 2PT absolute entropy is
-    too high, by 0.23 to 0.55 k_B per atom at the four states tested, and at 8000 K and 1 or 10 GPa it
-    even exceeds the ideal-gas (Sackur-Tetrode) value, which no classical fluid can do. Use helium 2PT
-    entropies only inside differences whose cancellation has been checked (guide section "Known
-    bias"). For any gas-like fluid (gas fraction above about 0.7) the guide asks for a
-    thermodynamic-integration or equation-of-state check before a 2PT absolute entropy is reported.
+  - Helium record: the 2PT absolute entropy of hot pure helium is too high. See the guide section
+    "Known bias".
 - **2026-10-25: solver fixes in the Fortran core.** Some root finders in the core could stop or loop
   forever on some inputs, for example helium and helium-silicate melts, and the four-moment fit could
   land on a root with a negative oscillator weight. They now finish, and the four-moment fit returns
@@ -238,6 +240,7 @@ production binaries) with the makefile flags:
 - original main program on `BENCHMARK/XDATCAR`: all 17 output files byte-identical before and after;
 - adapter unit tests 20/20, and the reference-fluid test `test_core_reference_fluids.py` (10/10,
   run on staged copies), pass before and after;
+- 2026-11-06: the 20 adapter tests (`test_lammps_vacf.py` 12, `test_build_fortran_handoff.py` 4, `test_run_fortran_handoff.py` 4) pass under NumPy 1.26.4 and 2.4.2 (`np.trapezoid` with a fallback to `np.trapz`);
 - instrumented tail route (`scan_core.py`, as in production) on the pure-He leaves (23 handoffs) and on pure MgSiO3 at 8000 K /
   1 GPa (8 handoffs). Every output file is byte-identical to the production outputs, except `run.stdout`, which differs only by
   the added lines. There is exactly one warning (Si) at each MgSiO3 8000 K / 1 GPa cutoff of 1-10 ps, none at 0.5 ps (Si has a
@@ -281,3 +284,8 @@ No core source and none of the three scripts changed. Tests were run from `lammp
   Fluid route: the tail match has no root and the stock core stops at the legacy pause, exit status 2
   both ways. Solid branch: accepted, exit status 0 both ways. In both, every file the three steps write,
   the compiled core included, is byte-identical between the script and the three commands run by hand.
+
+### Documents and the fixture script (2026-12-10)
+
+No core source and none of the three step scripts changed. The five test files pass from `lammps_adapter/` with `python -B` (42 tests, Python 3.11 with NumPy 2.4, GNU Fortran 8.5.0).
+`tests/fixtures/make_reference_fluid_fixtures.py --source-root <root>` regenerates the four fixtures byte-identical to the tracked ones.

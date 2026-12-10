@@ -7,19 +7,17 @@ regions.  It is not a replacement entropy model.  Since 2026-10-25 the core in
 this repository carries small documented fixes (`CHANGES_2026.md`),
 and the adapter copies those sources.  The atomic VACF frontend is validated by
 the controls below.  It is atomic: it does not separate molecular translation,
-rotation and vibration (see "Scientific limits").
+rotation and vibration (see "Scientific limits").  Records named below by folder
+or file name only are kept by the authors outside this repository.
 
 ## Measured frontend status
 
-`test_lammps_vacf.py` has 10 local NumPy tests passing in `ALCHEMY_env` with
-Python 3.10 or newer, measured at 0.199 s on 2026-09-15.  They cover the
-independent brute-force estimator, atom tiling, short final blocks, COM boosts,
-ID sorting, real and metal units, fixed orthogonal and restricted-triclinic
-cells, corrupt input failures, finite-time failures, and the diagnostic
-Gaussian-transform sum rule.
+Tests: run each `test_*.py` file in this folder with `python -B <file>` (see
+"Minimal package commands").  What was tested for each change, with the counts,
+is recorded in `CHANGES_2026.md`.
 
 The packaged local LAMMPS capability fixture
-`tests/fixtures/capability.dump.gz` also passed.  It has five frames and tests
+`tests/fixtures/capability.dump.gz` is part of these tests.  It has five frames and tests
 gzip, `ITEM: TIME`, `ITEM: UNITS`, and string `element` fields against
 `capability.end.lmp` with the explicit `1=H,2=N` map.
 
@@ -120,7 +118,7 @@ smoke only, not a fluid result or absolute molecular entropy validation.
 
 The paragraphs above record the September 2026 state.  Status 2026-11-10: the
 original-program-versus-adapter comparison was run on 2026-10-25
-(`/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_parity_lars_vs_lammps_20261025/stage12_run2/stage12.json`).
+(`VACF_parity_lars_vs_lammps_20261025/stage12_run2/stage12.json`).
 Given the same VACF, the original main program and the adapter driver wrote
 bitwise-identical `vdos.txt`, `vgas.txt`, `fort.125` and `fort.127` and the same
 per-element entropies (largest difference 0).  From the same 4 ps LAMMPS run, the
@@ -138,11 +136,10 @@ read DFT wavefunctions, OUTCAR, INCAR, occupations, or electronic entropy.
 
 ## Minimal package commands
 
-Use `ALCHEMY_env` with Python 3.10 or newer, NumPy, and GNU Fortran:
+Requirements: Python 3.10 or newer with NumPy, and GNU Fortran (`gfortran`).
+Run from `lammps_adapter/`:
 
 ```bash
-conda activate ALCHEMY_env
-cd /projects/BURROWS/akashgpt/run_scripts/VACFRepository/lammps_adapter
 python -B test_lammps_vacf.py
 python -B test_run_fortran_handoff.py
 ```
@@ -231,16 +228,12 @@ python -B build_fortran_handoff.py --upstream <tree> --handoff cache_plateau/cor
 ```
 
 Measured on the He-MgSiO3 C8 8000 K / 10 GPa melt (18 ps window, 6 ps blocks; 2026-10-25, report
-`reviews/entropy_NH3_H2_20260915/vacf_2pt_fixes_cage_cutoff_nan__20261025.md`): the core's D relative to the independent
+`vacf_2pt_fixes_cage_cutoff_nan__20261025.md`): the core's D relative to the independent
 plateau D is 0.88/0.85/0.78 (Mg/O/Si) at the 0.5 ps default, 0.99/0.98/0.98 at 3 ps and within 2 % for every species
 from 4 ps (O: the plateau D is a lower bound); He is within 2 % at any cutoff.  The plateau rule above, which uses the
 settling time of the undamped integral as the damping time, stays 6-7 % low for Mg/O/Si because the Gaussian already
 weights lag c/2 by 0.56; the cutoff that reproduces D is a few times the settling time.  The system entropy (tail
 match) moves by only 0.01 Nk/atom between 0.5 and 3 ps.
-
-Test status 2026-11-06: `test_cosine_transform_gaussian` now uses a version-safe trapezoid (`np.trapezoid`, falling
-back to `np.trapz` on NumPy 1.x; NumPy 2.4 removed `np.trapz`). All 20 tests (`test_lammps_vacf.py` 12,
-`test_build_fortran_handoff.py` 4, `test_run_fortran_handoff.py` 4) pass under NumPy 1.26.4 and 2.4.2.
 
 ## Scientific limits
 
@@ -324,7 +317,7 @@ below, not Lin as published. When the tail match has no solution, Broyden drifts
 - The same happens in the He-MgSiO3 mixtures at 8000 K / 1 GPa, and in the Lennard-Jones gas-like state at every
   cutoff >= 15 ps (below). C4: Si at every cutoff, O at >= 6 ps and in one of the five 8 ps blocks at 4 ps (at 4 ps in
   the full window O has a root, but at B = 4.1 fs^-2, close to the limit). C3: O and Si at every cutoff, Mg at >= 1 ps.
-  (Audit review 2026-11-10, `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/vacf_audit_review_20261110/`.)
+  (Audit review 2026-11-10, `vacf_audit_review_20261110/`.)
 - **Warning line (added 2026-11-10).** When the tail match ends at Broyden's MAXITS, the core prints one line per
   affected species on standard output and changes no number:
   `WARNING_TAILMATCH_NO_ROOT species  3 Si cutoff_fs      4000.000 Bg_fs-2   4.95...E+04 : no tail-match root (broydn MAXITS); scored in the Lorentzian (Lin) limit`.
@@ -366,9 +359,9 @@ The variants are re-evaluated on the core's own `vdos.txt` by `he2pt_variants_su
 totals to <= 1.5e-5. The exception is He at 1 GPa, at <= 5e-4, because the core's Broyden stops within 0.3 % of the
 exact B.
 - Records:
-  - `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/He_pure_endmembers_2pt_20261107/he_bias_20261108/` (diagnosis,
+  - `He_pure_endmembers_2pt_20261107/he_bias_20261108/` (diagnosis,
     references, ruled-out checks);
-  - `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/` (papers, variant script, tables, mixture
+  - `he_2pt_method_papers_20261110/` (papers, variant script, tables, mixture
     test).
 - Variant names:
   - MF: this code's tail route;
@@ -409,7 +402,7 @@ exact B.
 135 atoms: S = 11.03 +- 0.24 from 2PT-MF with ln z.
 - Ours, same (T, V), i21 MLP, 6860 atoms: 11.145 (0.5 ps) to 11.119 (4 ps), i.e. +0.09 to +0.12 (0.37-0.48 of their
   error); with S_e, 11.183 at 4 ps.
-- Pressure: P = 4.92 vs 5.00 GPa (`$HELP_SCRIPTS/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`).
+- Pressure: P = 4.92 vs 5.00 GPa (`mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`).
 - This agreement tests our potential and pipeline against theirs within the same method. It says nothing about the
   absolute accuracy of 2PT for silicates. Without ln z we would sit at -0.35, outside their error. Lin as published
   gives 11.223 (+0.19, inside their error); the whole-Lorentzian form gives 11.526 (+0.50).
@@ -526,7 +519,7 @@ property of the fluid.
   (RMS 0.33 k_B/atom for Lennard-Jones liquids and Sutton-Chen metals) and Lin / Desjarlais with ln z at 0.14-0.16. For water
   ln z also moves 2PT toward the free-energy value. Sun's own Table I has the ln z-free form 0.4 low for liquid argon.
 - Our Lennard-Jones check agrees (below). The planetary memory-function papers do not cite Sun; that they keep ln z is
-  inferred from their use of Desjarlais's method. Sources and caveats: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/sun2017_standing_20261110/NOTES.md`.
+  inferred from their use of Desjarlais's method. Sources and caveats: `sun2017_standing_20261110/NOTES.md`.
 
 ### How we know which variant is "right" at each state
 - **He 8000 K / 1 GPa: solid.** The reference is ST plus the second and third virial terms (Aziz-Janzen-Moldover 1995 He
@@ -544,7 +537,7 @@ property of the fluid.
 ### Mixtures: does the bias cancel in a mixing entropy?
 Test of 2026-11-10 (post-processing only):
 - Inputs: the eight He-MgSiO3 mixture leaves of the mixing figure and their pure endmembers, all at 4 ps.
-- Where: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/results/mixture_test/`
+- Where: `he_2pt_method_papers_20261110/results/mixture_test/`
   (`mixture_test.py`).
 - The MF totals reproduce the figure's ionic dS to <= 0.004 J/mol/K.
 
@@ -588,7 +581,7 @@ which Lin printed his own 2PT numbers. The code is right:
 The gas-like state shows the same over-count as hot He. There the core's memory-function match has no root, so the
 number is the Lorentzian limit.
 
-**What was run.** Record: `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_LJ_code_check_20261110/` (README,
+**What was run.** Record: `VACF_LJ_code_check_20261110/` (README,
 `results/final/`).
 - LAMMPS, 2048 atoms, `lj/cut` at 4 sigma, Nose-Hoover NVT; 800 ps production with velocities every 8 fs.
 - Lin's argon mapping (eps = 0.238 kcal/mol, sigma = 3.405 A).
@@ -597,7 +590,7 @@ number is the Lorentzian limit.
   printed in Lin Table III to <= 0.001.
 - Cutoff 2.5 / 4 / 6 sigma and NVE vs NVT change the MF entropy by <= 0.02. Core D is 0.98-1.01 of the multi-origin
   mean-square-displacement D.
-- Variant re-evaluation: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/lj_adjudicate.py` and
+- Variant re-evaluation: `he_2pt_method_papers_20261110/lj_adjudicate.py` and
   `he2pt_variants_sun.py`, `results/lj_*.tsv`.
 
 | k_B/atom | gas (0.05, 1.8) | dense (0.70, 1.8) | liquid (0.85, 0.9) |
@@ -683,4 +676,4 @@ number is the Lorentzian limit.
 - Wilson, A., Stixrude, L., Geochim. Cosmochim. Acta 302, 1-17 (2021), doi:10.1016/j.gca.2021.03.015 (CC BY-NC-ND).
   Full text read from the White Rose repository copy of the publisher PDF (eprints.whiterose.ac.uk/185989); the
   publisher page refused an automated download. Supplementary material not obtained.
-- PDFs of Lin, Desjarlais, Sun and Wilson & Stixrude: `$HELP_SCRIPTS/reviews/He_MgSiO3/tests/he_2pt_method_papers_20261110/papers/`.
+- PDFs of Lin, Desjarlais, Sun and Wilson & Stixrude: `he_2pt_method_papers_20261110/papers/`.

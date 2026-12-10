@@ -49,10 +49,10 @@ out.
 
 ## Route 2: LAMMPS dumps (this branch)
 
-Use this route for LAMMPS runs, for example molecular dynamics with machine-learning potentials. Inputs
-it accepts and refuses are listed in the README section "LAMMPS simulations (ALCHEMY branch)". In short:
-`metal` or `real` units, a custom dump with `id type vx vy vz`, a fixed set of atoms, a regular frame
-interval, and a fixed, fully periodic box. A changing box (NPT) is refused.
+Use this route for LAMMPS runs, for example molecular dynamics with machine-learning potentials. It
+needs `metal` or `real` units, a custom dump with `id type vx vy vz`, a fixed set of atoms, a regular
+frame interval, and a fixed, fully periodic orthogonal or restricted-triclinic box. A changing box (NPT)
+is refused.
 
 One command from a settings file, run from the run folder (placeholders in angle brackets):
 
@@ -78,13 +78,11 @@ python -B run_fortran_handoff.py --build-dir <build>
 - Step 2 copies the needed Fortran sources and three regions of `main.f` into `<build>`, writes `P1` and
   `main_handoff.f`, compiles `main_handoff`, and writes `compile.log` and `dependency_report.json`.
 - Step 3 writes `vacfout`, `vdos.txt`, `vgas.txt`, `damp.txt`, `fort.*` and `run_report.json`.
-- Once step 1 has succeeded, the one-command run also writes `P1_MLMD` and `run_lammps_2pt_commands.txt`
-  (the command line of each step it starts) into `<cache>`.
 - `P1` on this route: the build overwrites `potim` (with the frame spacing of the handoff),
   `dampfactor` (from `--damping-fs`), `ntypmxp` and `nstepsp`. It sets `solid` when asked, otherwise
   `solid` acts as written, like `LTHz`. `ratio`, `mint`, `nintmax` and `natomsp` are not used.
-- All settings and their defaults: the comments in `P1_MLMD`, the README section above, and the guide,
-  "Minimal package commands" and "VACF cutoff and damping".
+- All settings and their defaults: the comments in `P1_MLMD`, and the guide, "Minimal package
+  commands" and "VACF cutoff and damping".
 
 ## How to judge a run
 
@@ -106,16 +104,9 @@ python -B run_fortran_handoff.py --build-dir <build>
 
 Traps:
 
-- `--output` (step 1) and `--build-dir` (step 2) must not exist yet. A build runs once: the core opens
-  its outputs as new files. Make a fresh build to rerun.
-- `--timestep-fs` is the MD time step. The frame spacing is this times the dump interval.
-- Cutoff mode: `fixed` (default) cuts every species at `--max-lag-fs`. `plateau` picks a cutoff per
-  species and uses `--max-lag-fs` only as the cap. Do not pass `--damping-fs` to the build in plateau
-  mode.
-- `--block-frames` must exceed the maximum lag.
-- The runner's `--timeout-seconds` defaults to 120 s.
-- The velocity cache takes 24 bytes per atom and frame.
-- `--solid` on the build is a smoke test of the solid branch only, never a fluid result.
+- A build runs once: the core opens its outputs as new files. Make a fresh build to rerun. The other
+  traps (new folders, time step, cutoff modes, block length, timeout, cache size, `solid`) are stated
+  in the comments of `P1_MLMD` and in the guide.
 
 ## Tests
 
@@ -144,7 +135,8 @@ without `gfortran`. The original program has its own check: rebuild and compare 
 - The command-line interface of the three scripts is used by existing wrappers, by `run_lammps_2pt.py`
   and by tests. Extend it, do not break it.
 - Every change gets a dated entry in `CHANGES_2026.md` (Part 1, newest first, and Part 2 for what was
-  tested) and a one-line summary in `README.md` `## Updates`. Keep one change file only.
+  tested). A change a user sees also gets a one-line summary in `README.md` `## Updates`. Keep one
+  change file only.
 - Leave Lars Stixrude's README text and the title and citation block as they are. Our additions to
   `README.md` are the section "LAMMPS simulations (ALCHEMY branch)" and the short `## Updates` summary.
 - Run products record absolute paths, so keep them out of the repository.

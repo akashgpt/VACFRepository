@@ -61,7 +61,7 @@ class FrontendTests(unittest.TestCase):
 	"""Verify estimator equality, file-format contracts and failure controls."""
 
 	def setUp(self) -> None:
-		"""Keep all test writes inside the authorized staging directory."""
+		"""Keep all test writes inside a temporary directory next to this file."""
 		self.temporary = tempfile.TemporaryDirectory(prefix="vacf_test_", dir=Path(__file__).parent)
 		self.directory = Path(self.temporary.name)
 		self.data = self.directory / "conf.lmp"

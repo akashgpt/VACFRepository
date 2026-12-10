@@ -44,7 +44,7 @@ UPSTREAM = HERE.parent  # VACFRepository root holding main.f, P1, const.inc and 
 HAS_GFORTRAN = shutil.which("gfortran") is not None
 CORE_COLUMNS = ("gas2", "gasm", "solid", "solid_over_1mfg", "fgas_unwtd_mean", "solidpure", "ideal", "minus_excess", "total", "total_J_g_K")
 
-# Recorded on 2026-11-10 (gfortran, flags of the core makefile; Stellar, ALCHEMY_env Python).  "total"/"ideal" in k_B/atom as printed by
+# Recorded on 2026-11-10 (gfortran, flags of the core makefile; Python with NumPy).  "total"/"ideal" in k_B/atom as printed by
 # the core (5 decimals); "fg" = UNWEIGHTED mean of the species gas fractions (core column fgas_unwtd_mean; f_g itself for one
 # species); "exact" = JZG at the run's own T and V (LJ only).  See REFERENCE_FLUIDS.md.
 FIXTURES = {
@@ -132,7 +132,7 @@ def lj_exact_entropy(meta: dict) -> float:
 
 
 def relax_legacy_pauses(build_dir: Path, report: dict) -> None:
-	"""Recompile a build with every ``pause`` of broydn.f turned into a print (the print-only route the 2PT pipelines use).
+	"""Recompile a build with every ``pause`` of broydn.f turned into a print.
 
 	Args:
 		build_dir: Build directory made by ``build_adapter``.

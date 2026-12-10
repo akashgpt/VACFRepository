@@ -2,20 +2,20 @@
 
 Each file is a thinned `VACF_HANDOFF_V1` handoff (normalized velocity autocorrelation of every species + N, T, V, masses, raw zero-lag
 amplitudes), gzip-compressed with a fixed header (the bytes are guarded by git and by the regression test, no hash list is kept). Thinning = every `stride`-th lag, 9 significant digits (`make_reference_fluid_fixtures.py`
-in this folder regenerates them byte-for-byte from the source handoffs below).
+in this folder regenerates them byte-for-byte from the source handoffs below, given as paths under the source root that the script takes).
 The tests record the core's entropy of the THINNED file, so thinning never enters the expected numbers; the last column shows the shift it caused.
 
 | fixture | bytes | source (full-resolution handoff) | stride -> spacing, lags | T (K), V (A^3), N |
 |---|---|---|---|---|
-| `lj_gas_rho0.05_T1.8.handoff.gz` | 61024 | `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/VACF_LJ_code_check_20261110/analysis/gas_rc4/scan/fullL/cut160000_damp160000/core_handoff.txt` | 8 -> 64 fs, 2500 (160 ps) | 215.5609, 1617004.754, 2048 |
-| `lj_dense_rho0.70_T1.8.handoff.gz` | 52682 | `.../VACF_LJ_code_check_20261110/analysis/dense_rc4/scan/full/cut80000_damp80000/core_handoff.txt` | 5 -> 40 fs, 2000 (80 ps) | 215.5460, 115500.339, 2048 |
-| `lj_liquid_rho0.85_T0.9.handoff.gz` | 12919 | `.../VACF_LJ_code_check_20261110/analysis/liquid_rc4/scan/full/cut4000_damp4000/core_handoff.txt` | 1 -> 8 fs, 500 (4 ps) | 107.7769, 95117.927, 2048 |
-| `mgsio3_gs26_4000K.handoff.gz` | 35286 | `/scratch/gpfs/BURROWS/akashgpt/qmd_data/tests/He_pure_endmembers_2pt_20261107/leaves/P_MgSiO3_4000_GS26/scan/full/cut1000_damp1000/core_handoff.txt` | 4 -> 2 fs, 500 (1 ps) | 3999.6414, 86641.8, 6860 (Mg 1372, O 4116, Si 1372) |
+| `lj_gas_rho0.05_T1.8.handoff.gz` | 61024 | `VACF_LJ_code_check_20261110/analysis/gas_rc4/scan/fullL/cut160000_damp160000/core_handoff.txt` | 8 -> 64 fs, 2500 (160 ps) | 215.5609, 1617004.754, 2048 |
+| `lj_dense_rho0.70_T1.8.handoff.gz` | 52682 | `VACF_LJ_code_check_20261110/analysis/dense_rc4/scan/full/cut80000_damp80000/core_handoff.txt` | 5 -> 40 fs, 2000 (80 ps) | 215.5460, 115500.339, 2048 |
+| `lj_liquid_rho0.85_T0.9.handoff.gz` | 12919 | `VACF_LJ_code_check_20261110/analysis/liquid_rc4/scan/full/cut4000_damp4000/core_handoff.txt` | 1 -> 8 fs, 500 (4 ps) | 107.7769, 95117.927, 2048 |
+| `mgsio3_gs26_4000K.handoff.gz` | 35286 | `He_pure_endmembers_2pt_20261107/leaves/P_MgSiO3_4000_GS26/scan/full/cut1000_damp1000/core_handoff.txt` | 4 -> 2 fs, 500 (1 ps) | 3999.6414, 86641.8, 6860 (Mg 1372, O 4116, Si 1372) |
 
 Origin of the LJ handoffs: argon-mapped LJ fluid (eps = 0.238 kcal/mol, sigma = 3.405 A, m = 39.948 g/mol), 2048 atoms, LAMMPS NVT, truncation 4 sigma,
 800 ps, velocities every 8 fs (report `VACF_LJ_code_check_20261110/README.md`); the cutoff of each fixture is the cutoff of record of that report.
 Origin of the MgSiO3 handoff: pure MgSiO3, 6860 atoms, i21 MLP, NVT 50 ps at 4000 K, V = 12.63 A^3/atom (Gilmore & Stixrude 2026 state), 1 ps cutoff = the cutoff of record
-of `helpful_scripts/reviews/He_MgSiO3/tests/mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`.
+of `mixing_energetics_fig_20261110/gs26_mgsio3_comparison.tsv`.
 
 ## Expected numbers (k_B/atom; core `vacfout` "Entropy (Nk)" row, gfortran, core makefile flags)
 | fixture | core total (recorded) | unweighted mean gas fraction (core `fgas_unwtd_mean`; MgSiO3 atom-weighted: 0.2564) | ideal-gas term | exact (JZG) | total - exact | full-resolution value (shift by thinning) |
